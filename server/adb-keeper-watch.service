@@ -1,0 +1,8 @@
+[Unit]
+Description=Reconnect Iris adb to Jed's Pixel
+After=docker.service
+[Service]
+Type=oneshot
+User=ubuntu
+ExecStart=/usr/bin/python3 /home/ubuntu/projects/pixel/server/adb-keeper-watch.py
+TimeoutStartSec=120

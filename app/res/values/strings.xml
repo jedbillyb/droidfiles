@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="paste_desc">Types a fresh one-time code into the code box you are on. Only runs for 3 minutes after a code arrives.</string>
+</resources>

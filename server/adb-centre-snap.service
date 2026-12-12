@@ -1,0 +1,13 @@
+[Unit]
+Description=ADB Centre Snapchat location toggle (VPN only)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+User=ubuntu
+ExecStart=/usr/bin/python3 /home/ubuntu/projects/pixel/server/snap-server.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
