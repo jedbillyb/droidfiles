@@ -23,12 +23,13 @@ public class Dns extends BroadcastReceiver {
 
     static String mode(Context c) {
         String m = Settings.Global.getString(c.getContentResolver(), "private_dns_mode");
-        return "hostname".equals(m) ? "on" : "Automatic on this network (it blocks AdGuard)";
+        if ("hostname".equals(m)) return "on";
+        return onVpn(c) ? "on via the VPN" : "Automatic on this network (it blocks AdGuard)";
     }
 
     static void setWanted(Context c, boolean on) {
         c.getSharedPreferences("j", 0).edit().putBoolean("adblock", on).apply();
-        apply(c, on);
+        apply(c, on && !onVpn(c));
         if (on) checkAll(c.getApplicationContext());
     }
 
@@ -75,6 +76,12 @@ public class Dns extends BroadcastReceiver {
      *  when it's up) validates with it. Otherwise fall back to automatic. */
     static synchronized void check(Context c) {
         ConnectivityManager cm = c.getSystemService(ConnectivityManager.class);
+        if (onVpn(c)) {
+            // Amnezia's DNS is AdGuard already; strict private DNS breaks on the VPN.
+            Log.i(TAG, "on VPN, AdGuard comes from the VPN DNS");
+            apply(c, false);
+            return;
+        }
         apply(c, true);
         for (int s = 0; s < 20; s++) {
             sleep(1000);
@@ -92,6 +99,13 @@ public class Dns extends BroadcastReceiver {
         }
         Log.i(TAG, "default network not working with adblock DNS, switching to automatic");
         apply(c, false);
+    }
+
+    static boolean onVpn(Context c) {
+        ConnectivityManager cm = c.getSystemService(ConnectivityManager.class);
+        Network n = cm.getActiveNetwork();
+        NetworkCapabilities nc = n == null ? null : cm.getNetworkCapabilities(n);
+        return nc != null && nc.hasTransport(NetworkCapabilities.TRANSPORT_VPN);
     }
 
     static void sleep(long ms) {
