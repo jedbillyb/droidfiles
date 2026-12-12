@@ -70,6 +70,13 @@ def dns_guard():
 
 def main():
     if ok5555():
+        # the app turns wireless debugging on at boot/update; once 5555 is up it is
+        # not needed, and leaving it on makes Android nag on every new wifi
+        if adb("-s", f"{PHONE}:5555", "shell", "settings get global adb_wifi_enabled", t=8) == "1":
+            adb("-s", f"{PHONE}:5555", "shell", "settings put global adb_wifi_enabled 0", t=8)
+            time.sleep(5)
+            adb("disconnect", f"{PHONE}:5555"); adb("connect", f"{PHONE}:5555", t=10)
+            log("wireless debugging was on with 5555 up, turned it off")
         dns_guard()
         return
     # stale entry? try a fresh connect first
