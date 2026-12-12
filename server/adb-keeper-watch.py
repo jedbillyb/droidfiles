@@ -3,7 +3,7 @@
 If 10.0.2.5:5555 isn't reachable, find the wireless-debugging TLS port
 (turned on at boot by the ADB Keeper app), connect, switch adbd back to
 tcpip 5555, then turn wireless debugging off again."""
-import asyncio, subprocess, sys, time
+import asyncio, json, os, subprocess, sys, time, urllib.request
 
 PHONE = "10.0.2.5"
 PADB = ["docker", "exec", "-i", "adb", "adb"]
@@ -33,8 +33,44 @@ async def scan(lo=30000, hi=50000, conc=800):
     await asyncio.gather(*(probe(p) for p in range(lo, hi)))
     return sorted(found)
 
+def notify(text):
+    """Telegram ping, if TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are set."""
+    tok, chat = os.environ.get("TELEGRAM_BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
+    if not (tok and chat):
+        return
+    try:
+        req = urllib.request.Request(f"https://api.telegram.org/bot{tok}/sendMessage",
+            json.dumps({"chat_id": chat, "text": text}).encode(),
+            {"Content-Type": "application/json"})
+        urllib.request.urlopen(req, timeout=10)
+    except Exception as e:
+        log(f"notify failed: {e}")
+
+def dns_guard():
+    """If the phone has internet but can't resolve names (private DNS broken),
+    drop private DNS back to automatic so the phone stays online."""
+    s = ["-s", f"{PHONE}:5555", "shell"]
+    def ok(cmd):
+        return adb(*s, cmd + " >/dev/null 2>&1 && echo Y || echo N", t=15).endswith("Y")
+    # Android flags a network PrivateDnsBroken when strict DNS can't be reached.
+    # (Don't rely on a ping by name alone: cached names still resolve.)
+    if "PrivateDnsBroken" not in adb(*s, "dumpsys connectivity | grep -m1 PrivateDnsBroken", t=15):
+        return
+    if not ok("ping -c1 -W3 1.1.1.1"):
+        log("phone has no internet at all, leaving DNS alone"); return
+    mode = adb(*s, "settings get global private_dns_mode", t=8)
+    if mode == "opportunistic":
+        log("DNS lookups failing but private DNS already automatic"); return
+    adb(*s, "settings put global private_dns_mode opportunistic", t=8)
+    time.sleep(5)
+    fixed = "PrivateDnsBroken" not in adb(*s, "dumpsys connectivity | grep -m1 PrivateDnsBroken", t=15)
+    log(f"DNS broken in mode {mode}, set automatic, fixed={fixed}")
+    notify(f"Phone DNS was broken (private DNS {mode}). Switched to automatic"
+           + (", working again." if fixed else ", still failing, needs a look."))
+
 def main():
     if ok5555():
+        dns_guard()
         return
     # stale entry? try a fresh connect first
     adb("disconnect", f"{PHONE}:5555")

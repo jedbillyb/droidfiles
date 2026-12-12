@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.net.ConnectivityManager;
+import android.net.LinkProperties;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
@@ -31,20 +32,10 @@ public class Dns extends BroadcastReceiver {
         if (on) checkAll(c.getApplicationContext());
     }
 
-    /** Re-test every current (non-VPN) network in the background. */
+    /** Re-test the current default network (VPN included) in the background. */
     static void checkAll(final Context c) {
         new Thread(new Runnable() {
-            public void run() {
-                ConnectivityManager cm = c.getSystemService(ConnectivityManager.class);
-                for (Network n : cm.getAllNetworks()) {
-                    NetworkCapabilities nc = cm.getNetworkCapabilities(n);
-                    if (nc != null && nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                            && nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)) {
-                        check(c, n);
-                        return;
-                    }
-                }
-            }
+            public void run() { check(c); }
         }).start();
     }
 
@@ -60,7 +51,8 @@ public class Dns extends BroadcastReceiver {
     static void register(Context c) {
         ConnectivityManager cm = c.getSystemService(ConnectivityManager.class);
         NetworkRequest req = new NetworkRequest.Builder()
-            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build();
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build();
         Intent i = new Intent(c, Dns.class);
         PendingIntent pi = PendingIntent.getBroadcast(c, 1, i,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
@@ -71,31 +63,34 @@ public class Dns extends BroadcastReceiver {
     @Override
     public void onReceive(final Context c, Intent intent) {
         if (!wanted(c)) return;
-        final Network net = intent.getParcelableExtra(ConnectivityManager.EXTRA_NETWORK);
-        if (net == null) return;
         final PendingResult pr = goAsync();
         new Thread(new Runnable() {
             public void run() {
-                try { check(c, net); } finally { pr.finish(); }
+                try { check(c); } finally { pr.finish(); }
             }
         }).start();
     }
 
-    static void check(Context c, Network net) {
+    /** Try adblock DNS, keep it only if the network apps actually use (the VPN
+     *  when it's up) validates with it. Otherwise fall back to automatic. */
+    static synchronized void check(Context c) {
         ConnectivityManager cm = c.getSystemService(ConnectivityManager.class);
-        // New network: always try adblock first.
         apply(c, true);
         for (int s = 0; s < 20; s++) {
             sleep(1000);
+            Network net = cm.getActiveNetwork();
+            if (net == null) continue;
             NetworkCapabilities nc = cm.getNetworkCapabilities(net);
-            if (nc == null) return; // network gone
-            if (nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
-                Log.i(TAG, "validated with adblock DNS");
+            LinkProperties lp = cm.getLinkProperties(net);
+            if (nc == null || lp == null) continue;
+            if (nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                    && lp.isPrivateDnsActive() && lp.getPrivateDnsServerName() != null && s >= 4) {
+                Log.i(TAG, "default network validated with adblock DNS");
                 return;
             }
             if (nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)) break;
         }
-        Log.i(TAG, "network not validating with adblock DNS, switching to automatic");
+        Log.i(TAG, "default network not working with adblock DNS, switching to automatic");
         apply(c, false);
     }
 

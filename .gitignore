@@ -4,3 +4,4 @@ app/out/
 app/android-35.jar
 app/keystore.jks
 server/snap.token
+server/watch.env
