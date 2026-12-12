@@ -53,7 +53,7 @@ sudo iptables -I INPUT 3 -s 10.0.2.5 -d 10.0.2.1 -i awg0 -p tcp --dport 8765 -j 
 ## Manual extras (not in the app)
 
 - **AmneziaVPN**: always-on VPN to the OCI server (awg0). The phone's tunnel config lives in the app, not here.
-- **AdGuard DNS**: Private DNS hostname. The app's Adblock toggle switches it.
+- **AdGuard DNS**: Private DNS hostname. The app's Adblock toggle switches it. On the VPN it stays automatic and AdGuard comes from the VPN DNS (set Amnezia DNS to 94.140.14.14 / 94.140.15.15), because strict Private DNS never validates over the tunnel.
 - **ReVanced**: patched YouTube and YouTube Music with GmsCore (microG). The patching keystore is at `/mnt/shared/projects/revanced` on the laptop. Keep it, or the updates will not install over the old version.
 - **Firefox + uBlock Origin**: main browser.
 - **Old OTP Clip app**: disabled. ADB Centre's Codes section replaces it.
