@@ -46,6 +46,7 @@ public class Main extends Activity {
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         Boot.enable(this);
         Dns.register(this);
+        Wallet.sync(this);
     }
 
     @Override
@@ -119,6 +120,44 @@ public class Main extends Activity {
             null, null, new View.OnClickListener() {
                 public void onClick(View v) { Car.play(c, null); }
             });
+
+        section("Wallet");
+        item("Wallet check", Wallet.wanted(c) ? "On: checks when you leave " + Wallet.HOME : "Off",
+            "When you leave home wifi, looks for your wallet's Tile and buzzes if it isn't with you.",
+            Wallet.wanted(c), new CompoundButton.OnCheckedChangeListener() {
+                public void onCheckedChanged(CompoundButton v, boolean on) { Wallet.setWanted(c, on); later(); }
+            }, null);
+        String pt = Wallet.paired(c);
+        View pr = item("Pair wallet Tile", pt == null ? "Not paired: any Tile counts" : "Paired: " + pt,
+            "Hold your wallet against the phone and tap. Saves the closest Tile as your wallet.",
+            null, null, null);
+        final TextView pStatus = (TextView) pr.findViewWithTag("status");
+        pr.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                pStatus.setText("Scanning...");
+                Wallet.scan(c, 8000, true, new Wallet.Done() {
+                    public void found(android.bluetooth.le.ScanResult r) {
+                        if (r == null) { pStatus.setText("No Tile found, is Bluetooth on?"); return; }
+                        Wallet.pair(c, r);
+                        pStatus.setText("Paired: " + r.getDevice().getAddress() + " (" + r.getRssi() + " dBm)");
+                    }
+                });
+            }
+        });
+        View wr = item("Check now", "Tap to scan", "Looks for your wallet's Tile for 10 seconds.",
+            null, null, null);
+        final TextView wStatus = (TextView) wr.findViewWithTag("status");
+        wr.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                wStatus.setText("Scanning...");
+                Wallet.scan(c, 10000, new Wallet.Done() {
+                    public void found(android.bluetooth.le.ScanResult r) {
+                        wStatus.setText(r == null ? "Wallet Tile not found"
+                            : "Wallet is here (" + r.getRssi() + " dBm)");
+                    }
+                });
+            }
+        });
 
         section("Codes");
         boolean listener = getSystemService(NotificationManager.class)

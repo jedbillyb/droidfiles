@@ -10,6 +10,7 @@ My Pixel 10 Pro XL setup. The main piece is **ADB Centre** (`nz.jed.adbkeeper`),
 | Network | ADB over network | Shows if adb on port 5555 is up. On boot the app turns on wireless debugging so the server can switch it back to 5555. |
 | Privacy | Hide location from Snapchat | Asks the server to revoke or restore Snapchat's location permission. Also a quick settings tile. |
 | Car | Spotify autoplay | Starts Spotify when the car's Bluetooth connects. |
+| Wallet | Wallet check / Pair wallet Tile / Check now | When the phone leaves 2142-WiFi, scans Bluetooth for the wallet's Tile and sends a loud alert if it isn't with you. Pair by holding the wallet against the phone. Free, no Tile Premium. |
 | Codes | Copy codes / Auto-fill codes | Reads one-time codes from notifications, copies them, and fills them in with an accessibility service. |
 
 Plain Java, no Gradle. Looks like Pixel Settings and follows the system colours and dark mode.
@@ -22,7 +23,7 @@ app/build.sh        # -> app/adb-centre.apk
 
 - `server/snap.token` must exist. It is the shared secret with the Snap server and is baked into the apk. Not committed.
 - `app/keystore.jks` is created on the first build and is not committed. Back it up: a new key means uninstalling the app before an update.
-- `android-35.jar` is downloaded on the first build.
+- `android-35.jar` (compile) and `android-30.jar` (resource linking, since Ubuntu's old aapt can't read the API 35 one) are downloaded on the first build.
 
 ## Phone setup
 
@@ -32,7 +33,7 @@ With adb connected:
 ./setup.sh -s 10.0.2.5:5555
 ```
 
-It installs the app, grants WRITE_SECURE_SETTINGS, enables the notification listener and the accessibility service, exempts the app from battery optimisation, hides the VPN status icon, sets AmneziaVPN as always-on, and runs `adb tcpip 5555`.
+It installs the app, grants WRITE_SECURE_SETTINGS plus the Bluetooth scan, location and notification permissions for the wallet check, enables the notification listener and the accessibility service, exempts the app from battery optimisation, hides the VPN status icon, sets AmneziaVPN as always-on, and runs `adb tcpip 5555`.
 
 ## Server (server/)
 

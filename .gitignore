@@ -2,6 +2,7 @@ app/out/
 *.apk
 *.idsig
 app/android-35.jar
+app/android-30.jar
 app/keystore.jks
 server/snap.token
 server/watch.env

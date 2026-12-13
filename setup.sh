@@ -10,6 +10,7 @@ $A install -r app/adb-centre.apk
 
 # App permissions only adb can give
 $A shell pm grant $P android.permission.WRITE_SECURE_SETTINGS
+for x in BLUETOOTH_SCAN ACCESS_FINE_LOCATION ACCESS_BACKGROUND_LOCATION POST_NOTIFICATIONS; do $A shell pm grant $P android.permission.$x; done
 $A shell cmd notification allow_listener $P/.Otp
 cur=$($A shell settings get secure enabled_accessibility_services | tr -d '\r')
 case "$cur" in *$P/.Paste*) ;; null|"") $A shell settings put secure enabled_accessibility_services $P/.Paste ;; *) $A shell settings put secure enabled_accessibility_services "$cur:$P/.Paste" ;; esac

@@ -11,6 +11,7 @@ public class Boot extends BroadcastReceiver {
     public void onReceive(Context c, Intent i) {
         enable(c);
         Dns.register(c);
+        Wallet.sync(c);
     }
 
     static boolean enable(Context c) {

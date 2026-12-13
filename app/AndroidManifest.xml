@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="nz.jed.adbkeeper" android:versionCode="8" android:versionName="2.6">
+    package="nz.jed.adbkeeper" android:versionCode="9" android:versionName="2.7">
     <queries><package android:name="com.spotify.music" /></queries>
     <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="35" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -8,6 +8,13 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <application android:label="ADB Centre" android:icon="@mipmap/ic" android:allowBackup="false"
         android:usesCleartextTraffic="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
         <receiver android:name=".Boot" android:exported="true">
@@ -41,6 +48,8 @@
             <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/paste" />
         </service>
+        <service android:name=".Wallet" android:exported="true" android:foregroundServiceType="connectedDevice"
+            android:permission="android.permission.DUMP" />
         <activity android:name=".Main" android:exported="true" android:label="ADB Centre">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

@@ -10,6 +10,14 @@ if [ ! -f android-35.jar ]; then
     unzip -p "$t/p.zip" '*/android.jar' > android-35.jar
     rm -rf "$t"
 fi
+# aapt (Android 10) can't read the API 35 resource table, so it links against API 30 instead.
+if [ ! -f android-30.jar ]; then
+    echo "Fetching android-30.jar..."
+    t=$(mktemp -d)
+    curl -fsSL -o "$t/p.zip" https://dl.google.com/android/repository/platform-30_r03.zip
+    unzip -p "$t/p.zip" '*/android.jar' > android-30.jar
+    rm -rf "$t"
+fi
 [ -s ../server/snap.token ] || { echo "missing server/snap.token"; exit 1; }
 docker run --rm -v "$PWD/..":/w -w /w/app ubuntu:22.04 sh -c '
 set -e
@@ -20,7 +28,7 @@ rm -rf out && mkdir -p out/classes
 printf "package nz.jed.adbkeeper;\nclass Secret { static final String TOKEN = \"%s\"; }\n" "$(cat ../server/snap.token)" > out/Secret.java
 javac -encoding UTF-8 -source 8 -target 8 -bootclasspath android-35.jar -d out/classes $(find src -name "*.java") out/Secret.java 2>&1 | grep -v warning; test -f out/classes/nz/jed/adbkeeper/Main.class
 dalvik-exchange --dex --output=out/classes.dex out/classes
-aapt package -f -M AndroidManifest.xml -S res -I $AJ -F out/unsigned.apk
+aapt package -f -M AndroidManifest.xml -S res -I android-30.jar -F out/unsigned.apk
 cd out && aapt add unsigned.apk classes.dex >/dev/null && cd ..
 zipalign -f 4 out/unsigned.apk out/aligned.apk
 [ -f keystore.jks ] || keytool -genkeypair -keystore keystore.jks -storepass adbkeeper -keypass adbkeeper -alias k -keyalg RSA -keysize 2048 -validity 20000 -dname CN=adbkeeper >/dev/null 2>&1
