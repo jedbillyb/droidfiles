@@ -108,6 +108,7 @@ public class Wallet extends Service {
     @Override
     public int onStartCommand(Intent i, int flags, int id) {
         if (i != null && "check".equals(i.getAction())) leftHome();
+        if (i != null && "pods".equals(i.getAction())) pods(this, 15000);
         return START_STICKY;
     }
 
@@ -165,6 +166,33 @@ public class Wallet extends Service {
         }
         return b.toString();
     }
+
+    /** Logs AirPods battery from Apple's proximity broadcast (case open or buds out). */
+    static void pods(Context c, long ms) {
+        BluetoothAdapter ad = c.getSystemService(BluetoothManager.class).getAdapter();
+        final BluetoothLeScanner sc = ad == null ? null : ad.getBluetoothLeScanner();
+        if (sc == null) return;
+        List<ScanFilter> fs = new ArrayList<ScanFilter>();
+        fs.add(new ScanFilter.Builder().setManufacturerData(0x004C, new byte[0]).build());
+        final ScanCallback cb = new ScanCallback() {
+            @Override public void onScanResult(int type, ScanResult r) {
+                byte[] d = r.getScanRecord() == null ? null : r.getScanRecord().getManufacturerSpecificData(0x004C);
+                if (d == null || d.length < 8 || d[0] != 7) { if (d != null && d.length > 0) Log.i(TAG, "pods: apple type " + d[0]); return; }
+                StringBuilder b = new StringBuilder();
+                for (byte x : d) b.append(String.format("%02x", x));
+                boolean flip = ((d[5] >> 4) & 0x2) == 0;
+                int hi = (d[6] >> 4) & 0xf, lo = d[6] & 0xf, cs = d[7] & 0xf;
+                Log.i(TAG, "pods: " + r.getRssi() + " dBm L=" + pct(flip ? hi : lo) + " R=" + pct(flip ? lo : hi)
+                    + " case=" + pct(cs) + " chg=" + ((d[7] >> 4) & 0xf) + " raw=" + b);
+            }
+        };
+        sc.startScan(fs, new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), cb);
+        new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+            public void run() { try { sc.stopScan(cb); } catch (Exception ignored) { } }
+        }, ms);
+    }
+
+    static String pct(int n) { return n == 15 ? "?" : n > 10 ? "n" + n : (n * 10) + "%"; }
 
     static void alert(Context c) {
         Log.i(TAG, "wallet: Tile not found, alerting");
