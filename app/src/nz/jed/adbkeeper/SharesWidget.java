@@ -7,6 +7,7 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.graphics.drawable.Icon;
 import android.os.Bundle;
 import android.util.SizeF;
@@ -95,7 +96,12 @@ public class SharesWidget extends AppWidgetProvider {
 
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.shares);
         k.back(v, android.R.id.background, k.bg);
-        k.image(v, R.id.dot, Look.PINK);
+        Bitmap logo = Logo.get(c, 16);
+        v.setViewVisibility(R.id.logo, logo == null ? View.GONE : View.VISIBLE);
+        if (logo != null) {
+            v.setImageViewBitmap(R.id.logo, logo);
+            k.image(v, R.id.logo, Look.PINK);
+        }
         k.text(v, R.id.brand, "Sharesies", Look.PINK);
         k.text(v, R.id.updated, !any ? "Tap to set up" : t.any ? updated(rows) : "Loading", k.muted);
 
