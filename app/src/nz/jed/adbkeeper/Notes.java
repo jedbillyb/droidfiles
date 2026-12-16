@@ -23,7 +23,6 @@ import java.util.regex.Pattern;
  */
 class Notes {
     static final String API = "https://server.jedbillyb.com/notes/api/";
-    static final long KEEP = 10 * 60000; // a ticked item stays visible this long, so it can be undone
     private static final Pattern LINE = Pattern.compile("^(\\s*[-*] \\[)([ xX])(\\] )(.*?)\\s*$");
     private static final Object NET = new Object(), DATA = new Object();
 
@@ -65,33 +64,7 @@ class Notes {
     }
 
     static void set(Context c, String raw, boolean done) {
-        synchronized (DATA) {
-            JSONObject r = recent(c);
-            try {
-                if (done) r.put(raw, System.currentTimeMillis()); else r.remove(raw);
-            } catch (JSONException ignored) { }
-            prefs(c).edit().putString("recent", r.toString()).commit();
-        }
         queue(c, done ? "tick" : "untick", raw);
-    }
-
-    /** When this item was ticked on the phone, or 0 if that's not recent. */
-    static long ticked(Context c, String raw) {
-        long t = recent(c).optLong(raw, 0);
-        return System.currentTimeMillis() - t < KEEP ? t : 0;
-    }
-
-    private static JSONObject recent(Context c) {
-        JSONObject out = new JSONObject();
-        try {
-            JSONObject all = new JSONObject(prefs(c).getString("recent", "{}"));
-            java.util.Iterator<String> k = all.keys();
-            while (k.hasNext()) {
-                String s = k.next();
-                if (System.currentTimeMillis() - all.optLong(s) < KEEP) out.put(s, all.optLong(s));
-            }
-        } catch (JSONException ignored) { }
-        return out;
     }
 
     private static void queue(Context c, String op, String text) {

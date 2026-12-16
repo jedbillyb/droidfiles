@@ -10,8 +10,8 @@ import android.content.ContentUris;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.ColorStateList;
-import android.graphics.Paint;
 import android.provider.CalendarContract;
+import android.view.View;
 import android.widget.RemoteViews;
 
 import java.time.LocalDate;
@@ -28,7 +28,7 @@ public class Widget extends AppWidgetProvider {
         if (TICK.equals(a)) {
             String raw = i.getStringExtra("raw");
             if (raw == null) return;
-            Notes.set(c, raw, i.getBooleanExtra("done", true));
+            Notes.set(c, raw, true);
             refresh(c, goAsync());
         } else if (REDRAW.equals(a)) {
             draw(c);
@@ -93,16 +93,13 @@ public class Widget extends AppWidgetProvider {
                 cal.addItem(n++, line(c, "Nothing left today"));
             }
             for (Cal.Event e : events) {
-                if (!e.day.equals(day)) {
-                    day = e.day;
-                    RemoteViews h = new RemoteViews(c.getPackageName(), R.layout.w_day);
-                    h.setTextViewText(R.id.text, Cal.dayName(day));
-                    head(c, h, R.id.text);
-                    cal.addItem(n++, h);
-                }
                 RemoteViews r = new RemoteViews(c.getPackageName(), R.layout.w_event);
+                r.setTextViewText(R.id.day, e.day.equals(day) ? "" : Cal.dayName(e.day));
+                head(c, r, R.id.day);
+                day = e.day;
                 r.setTextViewText(R.id.text, e.title);
                 r.setTextViewText(R.id.sub, e.sub());
+                r.setViewVisibility(R.id.sub, e.allDay ? View.GONE : View.VISIBLE);
                 text(c, r, R.id.text);
                 sub(c, r, R.id.sub);
                 r.setInt(R.id.bar, "setColorFilter", e.colour);
@@ -121,22 +118,19 @@ public class Widget extends AppWidgetProvider {
 
         // To-do list
         RemoteViews.RemoteCollectionItems.Builder list = new RemoteViews.RemoteCollectionItems.Builder().setViewTypeCount(2);
-        int open = 0;
         n = 0;
         for (Notes.Item t : todos) {
-            long at = t.done ? Notes.ticked(c, t.raw) : 0;
-            if (t.done && at == 0) continue;
-            if (t.done) next = Math.min(next, at + Notes.KEEP); else open++;
+            if (t.done) continue;
             RemoteViews r = new RemoteViews(c.getPackageName(), R.layout.w_todo);
             r.setTextViewText(R.id.text, t.label());
-            r.setImageViewResource(R.id.tick, t.done ? R.drawable.w_done : R.drawable.w_open);
+            r.setImageViewResource(R.id.tick, R.drawable.w_open);
             colour(c, r, R.id.tick, "setColorFilter", android.R.color.system_primary_light, android.R.color.system_primary_dark);
-            if (t.done) sub(c, r, R.id.text); else text(c, r, R.id.text);
-            r.setInt(R.id.text, "setPaintFlags", Paint.ANTI_ALIAS_FLAG | (t.done ? Paint.STRIKE_THRU_TEXT_FLAG : 0));
-            r.setContentDescription(R.id.tick, t.done ? "Done" : "Not done");
-            r.setOnClickFillInIntent(R.id.row, new Intent().putExtra("raw", t.raw).putExtra("done", !t.done));
+            text(c, r, R.id.text);
+            r.setContentDescription(R.id.tick, "Not done");
+            r.setOnClickFillInIntent(R.id.row, new Intent().putExtra("raw", t.raw));
             list.addItem(n++, r);
         }
+        int open = n;
         if (n == 0) list.addItem(n++, line(c, Notes.loaded(c) ? "All done" : "Loading..."));
         v.setTextViewText(R.id.todo_head, "To do" + (open > 0 ? " (" + open + ")" : "") + (Notes.failed(c) ? " · offline" : ""));
         v.setRemoteAdapter(R.id.todo, list.build());
@@ -149,7 +143,7 @@ public class Widget extends AppWidgetProvider {
         Intent app = c.getPackageManager().getLaunchIntentForPackage("com.google.android.calendar");
         if (app != null) v.setOnClickPendingIntent(R.id.date, PendingIntent.getActivity(c, 5, app, fixed));
 
-        // Redraw when something ends, a ticked item expires, or the day changes
+        // Redraw when something ends or the day changes
         c.getSystemService(AlarmManager.class).set(AlarmManager.RTC, Math.max(next, System.currentTimeMillis()) + 1000,
             PendingIntent.getBroadcast(c, 6, new Intent(c, Widget.class).setAction(REDRAW), fixed));
         return v;

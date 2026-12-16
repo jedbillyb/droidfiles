@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/row"
-    android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="40dp"
-    android:gravity="center_vertical" android:paddingTop="4dp" android:paddingBottom="4dp">
-    <ImageView android:id="@+id/bar" android:layout_width="4dp" android:layout_height="32dp" android:src="@drawable/w_bar" />
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="28dp"
+    android:gravity="center_vertical" android:baselineAligned="false" android:paddingTop="3dp" android:paddingBottom="3dp">
+    <TextView android:id="@+id/day" android:layout_width="56dp" android:layout_height="wrap_content"
+        android:textSize="13sp" android:fontFamily="sans-serif-medium" android:singleLine="true" />
+    <ImageView android:id="@+id/bar" android:layout_width="4dp" android:layout_height="22dp" android:src="@drawable/w_bar" />
     <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-        android:orientation="vertical" android:paddingLeft="12dp">
+        android:orientation="vertical" android:paddingLeft="10dp">
         <TextView android:id="@+id/text" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:textSize="16sp" android:singleLine="true" android:ellipsize="end" />
+            android:textSize="15sp" android:includeFontPadding="false" android:singleLine="true" android:ellipsize="end" />
         <TextView android:id="@+id/sub" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:textSize="13sp" android:maxLines="2" android:ellipsize="end" />
+            android:textSize="12sp" android:includeFontPadding="false" android:maxLines="2" android:ellipsize="end" />
     </LinearLayout>
 </LinearLayout>

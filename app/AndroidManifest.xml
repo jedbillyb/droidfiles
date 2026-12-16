@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="nz.jed.adbkeeper" android:versionCode="10" android:versionName="2.8">
+    package="nz.jed.adbkeeper" android:versionCode="11" android:versionName="2.9">
     <queries><package android:name="com.spotify.music" /></queries>
     <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="35" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />

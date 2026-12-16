@@ -125,9 +125,7 @@ class Cal {
     }
 
     static String dayName(LocalDate d) {
-        LocalDate t = LocalDate.now();
-        String s = d.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH));
-        return d.equals(t) ? "Today" : d.equals(t.plusDays(1)) ? "Tomorrow, " + s : s;
+        return d.equals(LocalDate.now()) ? "Today" : d.format(DateTimeFormatter.ofPattern("EEE d", Locale.ENGLISH));
     }
 
     static String time(long ms) {
