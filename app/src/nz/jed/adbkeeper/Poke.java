@@ -8,6 +8,7 @@ import android.content.Intent;
 public class Poke extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent i) {
+        Shares.refresh(c);
         Widget.refresh(c, goAsync());
     }
 }

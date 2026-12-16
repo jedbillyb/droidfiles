@@ -156,11 +156,11 @@ public class Widget extends AppWidgetProvider {
         return r;
     }
 
-    private static void text(Context c, RemoteViews v, int id) {
+    static void text(Context c, RemoteViews v, int id) {
         colour(c, v, id, "setTextColor", android.R.color.system_on_surface_light, android.R.color.system_on_surface_dark);
     }
 
-    private static void sub(Context c, RemoteViews v, int id) {
+    static void sub(Context c, RemoteViews v, int id) {
         colour(c, v, id, "setTextColor", android.R.color.system_on_surface_variant_light, android.R.color.system_on_surface_variant_dark);
     }
 
@@ -172,7 +172,7 @@ public class Widget extends AppWidgetProvider {
         v.setColorInt(id, method, c.getColor(light), c.getColor(dark));
     }
 
-    private static void tint(Context c, RemoteViews v, int id, int light, int dark) {
+    static void tint(Context c, RemoteViews v, int id, int light, int dark) {
         v.setColorStateList(id, "setBackgroundTintList", ColorStateList.valueOf(c.getColor(light)), ColorStateList.valueOf(c.getColor(dark)));
     }
 }

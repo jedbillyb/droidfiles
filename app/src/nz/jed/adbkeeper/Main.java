@@ -7,12 +7,9 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
-import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.CompoundButton;
-import android.widget.LinearLayout;
 import android.widget.Switch;
 import android.widget.TextView;
 
@@ -63,6 +60,12 @@ public class Main extends Screen {
         item("Calendar and to-do widget", "Tap to add it", "Your calendar and the shared to-do list in one widget.",
             null, null, new View.OnClickListener() {
                 public void onClick(View v) { Widget.pin(c); }
+            });
+        int n = Shares.ids(c).size();
+        item("Sharesies widget", n == 0 ? "Not set up" : n == 1 ? "1 portfolio" : n + " portfolios",
+            "All your Sharesies portfolios in one widget, read from the official ones.",
+            null, null, new View.OnClickListener() {
+                public void onClick(View v) { startActivity(new android.content.Intent(c, SharesSetup.class)); }
             });
 
         section("Privacy");
@@ -149,55 +152,6 @@ public class Main extends Screen {
 
     void later() {
         h.postDelayed(new Runnable() { public void run() { build(); } }, 300);
-    }
-
-    /** One Settings-style item. checked == null means no switch. */
-    View item(String name, String status, String help, Boolean checked,
-              CompoundButton.OnCheckedChangeListener l, View.OnClickListener click) {
-        LinearLayout r = new LinearLayout(this);
-        r.setOrientation(LinearLayout.HORIZONTAL);
-        r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setPadding(dp(20), dp(16), dp(16), dp(16));
-        r.setMinimumHeight(dp(72));
-        LinearLayout txt = new LinearLayout(this);
-        txt.setOrientation(LinearLayout.VERTICAL);
-        TextView nm = new TextView(this);
-        nm.setText(name);
-        nm.setTextSize(20);
-        nm.setTextColor(cText);
-        txt.addView(nm);
-        TextView st = new TextView(this);
-        st.setText(status);
-        st.setTextSize(14);
-        st.setTextColor(cSub);
-        st.setTag("status");
-        st.setPadding(0, dp(2), 0, 0);
-        txt.addView(st);
-        TextView hp = new TextView(this);
-        hp.setText(help);
-        hp.setTextSize(13);
-        hp.setTextColor(cSub);
-        hp.setAlpha(0.75f);
-        hp.setPadding(0, dp(4), 0, 0);
-        txt.addView(hp);
-        r.addView(txt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        if (checked != null) {
-            final Switch s = new Switch(this);
-            s.setChecked(checked);
-            s.setOnCheckedChangeListener(l);
-            s.setTag("switch");
-            s.setPadding(dp(16), 0, 0, 0);
-            r.addView(s);
-            r.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) { if (s.isEnabled()) s.toggle(); }
-            });
-        } else if (click != null) {
-            r.setOnClickListener(click);
-        }
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        if (group.getChildCount() > 0) lp.topMargin = dp(2);
-        group.addView(r, lp);
-        return r;
     }
 
     void adbRefresh() {
