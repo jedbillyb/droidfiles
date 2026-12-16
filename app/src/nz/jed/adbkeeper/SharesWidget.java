@@ -109,6 +109,7 @@ public class SharesWidget extends AppWidgetProvider {
         int dot = total.indexOf('.');
         k.text(v, R.id.total, !t.any ? total : hide ? "$••••" : dot < 0 ? total : total.substring(0, dot), k.text);
         k.text(v, R.id.cents, !t.any || hide || dot < 0 ? null : total.substring(dot), k.muted);
+        k.text(v, R.id.currency, t.any && size.getWidth() >= 250 ? "NZD" : null, k.muted);
 
         boolean today = t.any && !Double.isNaN(t.today) && Look.on(c, "s_today", true);
         boolean all = t.any && !Double.isNaN(t.gain) && Look.on(c, "s_all", true);
