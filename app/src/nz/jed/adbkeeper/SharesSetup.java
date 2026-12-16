@@ -58,8 +58,8 @@ public class SharesSetup extends Screen implements SharedPreferences.OnSharedPre
         List<Shares.Row> rows = Shares.rows(this);
         if (!rows.isEmpty()) section("Portfolios");
         for (final Shares.Row r : rows) {
-            String s = r.message != null ? r.message
-                : (r.value == null ? "" : r.value) + (r.value != null && r.change != null ? "  " : "") + (r.change == null ? "" : r.change);
+            String s = (r.message != null ? r.message + "  " : "") + (r.value == null ? "" : r.value) + (r.value != null && r.change != null ? "  " : "") + (r.change == null ? "" : r.change)
+                + (r.sum.counted ? "" : "  (hidden)");
             String when = r.updated != null ? r.updated + "." : r.at == 0 ? "Nothing read yet."
                 : "Last changed " + new SimpleDateFormat("EEE d MMM, h:mma", Locale.ENGLISH).format(new Date(r.at)) + ".";
             item(r.name, s, when + " Tap to rename, change or remove.", null, null, new View.OnClickListener() {
@@ -71,7 +71,7 @@ public class SharesSetup extends Screen implements SharedPreferences.OnSharedPre
             "Do this once for each portfolio. Android asks for permission the first time.", null, null, new View.OnClickListener() {
                 public void onClick(View v) { add(); }
             });
-        item("Put the widget on the home screen", "Tap to add it", "All the portfolios above in one widget.", null, null, new View.OnClickListener() {
+        item("Put the widget on the home screen", "Tap to add it", "The total, up or down, today, and the portfolios above.", null, null, new View.OnClickListener() {
             public void onClick(View v) { SharesWidget.pin(SharesSetup.this); }
         });
         show();
@@ -132,10 +132,11 @@ public class SharesSetup extends Screen implements SharedPreferences.OnSharedPre
 
     void edit(final Shares.Row r) {
         new AlertDialog.Builder(this).setTitle(r.name)
-            .setItems(new String[] { "Rename", "Change portfolio", "Remove" }, new DialogInterface.OnClickListener() {
+            .setItems(new String[] { "Rename", "Change portfolio", r.sum.counted ? "Hide from the widget" : "Show on the widget", "Remove" }, new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int i) {
                     if (i == 0) rename(r);
                     else if (i == 1) configure(r.id);
+                    else if (i == 2) { Shares.count(SharesSetup.this, r.id, !r.sum.counted); build(); }
                     else { Shares.remove(SharesSetup.this, r.id); build(); }
                 }
             }).show();

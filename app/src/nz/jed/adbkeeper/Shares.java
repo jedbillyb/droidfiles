@@ -17,6 +17,7 @@ import android.widget.ImageView;
 import android.widget.RemoteViews;
 import android.widget.TextView;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -33,11 +34,12 @@ class Shares {
     private static final List<View> live = new ArrayList<View>();
     private static AppWidgetHost host;
 
-    /** One portfolio as last read. value and change are null if its widget had no numbers on it. */
+    /** One portfolio as last read. value and change are the last numbers seen, message is any error since. */
     static class Row {
         int id;
         String name, value, change, message, updated;
         long at;
+        Folio.Item sum;
     }
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("shares", 0); }
@@ -74,11 +76,19 @@ class Shares {
         refresh(c);
     }
 
+    /** Whether a portfolio is on the widget and in its total. */
+    static void count(Context c, int id, boolean yes) {
+        prefs(c).edit().putBoolean("skip" + id, !yes).apply();
+        SharesWidget.draw(c);
+    }
+
     static void remove(Context c, int id) {
         List<Integer> l = ids(c);
         l.remove(Integer.valueOf(id));
         save(c, l);
-        prefs(c).edit().remove("text" + id).remove("name" + id).remove("seen" + id).remove("at" + id).apply();
+        SharedPreferences.Editor e = prefs(c).edit();
+        for (String k : new String[] { "text", "error", "name", "seen", "at", "skip", "day", "first", "base", "gain" }) e.remove(k + id);
+        e.apply();
         host(c).deleteAppWidgetId(id);
         SharesWidget.draw(c);
     }
@@ -152,14 +162,46 @@ class Shares {
             // Shape only: amounts never go in the log
             Log.i("JedTools", "shares " + id + (broken ? " broken" : "") + ": " + s.toString().replaceAll("\\d+", "9").replace("\n", " | "));
             if (broken || l.isEmpty()) return;
-            SharedPreferences p = prefs(c);
-            if (s.toString().equals(p.getString("text" + id, null))) return;
-            SharedPreferences.Editor e = p.edit().putString("text" + id, s.toString()).putLong("at" + id, System.currentTimeMillis());
-            String name = parse(s.toString()).name;
-            if (name != null) e.putString("seen" + id, name);
-            e.apply();
+            store(c, id, s.toString());
             SharesWidget.draw(c);
         }
+    }
+
+    private static synchronized void store(Context c, int id, String text) {
+        SharedPreferences p = prefs(c);
+        Row now = parse(text);
+        if (now.message != null) {
+            // Keep the last numbers and say what is wrong
+            p.edit().putString("error" + id, now.message).apply();
+            return;
+        }
+        SharedPreferences.Editor e = p.edit().remove("error" + id);
+        if (!text.equals(p.getString("text" + id, null))) {
+            roll(c);
+            String seen = p.getString("seen" + id, null);
+            if (seen != null && now.name != null && !seen.equals(now.name)) // now a different portfolio
+                e.remove("day" + id).remove("first" + id).remove("base" + id).remove("gain" + id);
+            e.putString("text" + id, text).putLong("at" + id, System.currentTimeMillis());
+            if (now.name != null) e.putString("seen" + id, now.name);
+        }
+        e.apply();
+        roll(c);
+    }
+
+    /** On the first look of each day, remembers where every portfolio stood. */
+    static synchronized void roll(Context c) {
+        SharedPreferences p = prefs(c);
+        String today = LocalDate.now().toString();
+        SharedPreferences.Editor e = p.edit();
+        for (int id : ids(c)) {
+            if (today.equals(p.getString("day" + id, null))) continue;
+            Row r = parse(p.getString("text" + id, ""));
+            Folio.Item i = Folio.item(r.value, r.change);
+            if (Double.isNaN(i.value)) continue;
+            e.putString("day" + id, today).putString("base" + id, "" + i.value).putString("gain" + id, "" + i.gain);
+            if (!p.contains("first" + id)) e.putString("first" + id, today);
+        }
+        e.apply();
     }
 
     private static void text(View v, List<String> out) {
@@ -176,9 +218,18 @@ class Shares {
     static List<Row> rows(Context c) {
         List<Row> l = new ArrayList<Row>();
         SharedPreferences p = prefs(c);
+        String today = LocalDate.now().toString();
         for (int id : ids(c)) {
-            Row r = parse(p.getString("text" + id, ""));
+            String text = p.getString("text" + id, "");
+            Row r = parse(text);
             r.id = id;
+            r.message = p.getString("error" + id, r.message);
+            r.sum = Folio.item(r.value, r.change);
+            // Spend is a plain balance, not an investment, so it starts hidden
+            r.sum.counted = !p.getBoolean("skip" + id, text.contains("\nBalance\n"));
+            // The day a portfolio is added has nothing to compare with
+            if (today.equals(p.getString("day" + id, null)) && !today.equals(p.getString("first" + id, today)))
+                Folio.since(r.sum, Double.parseDouble(p.getString("base" + id, "NaN")), Double.parseDouble(p.getString("gain" + id, "NaN")));
             r.at = p.getLong("at" + id, 0);
             // A name typed in, then the one on the widget, then the last one seen there
             r.name = p.getString("name" + id, r.name != null ? r.name : p.getString("seen" + id, "Portfolio " + (l.size() + 1)));
