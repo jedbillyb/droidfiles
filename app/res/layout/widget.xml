@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/w_bg"
+    android:paddingTop="12dp" android:paddingLeft="16dp" android:paddingRight="12dp" android:paddingBottom="8dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical">
+        <TextView android:id="@+id/date" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:gravity="center_vertical" android:textSize="22sp" android:singleLine="true" />
+        <ImageView android:id="@+id/add" android:layout_width="48dp" android:layout_height="48dp"
+            android:padding="12dp" android:background="@drawable/w_pill" android:src="@drawable/w_add"
+            android:contentDescription="Add a to-do" />
+    </LinearLayout>
+    <ListView android:id="@+id/cal" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="11"
+        android:divider="@null" android:scrollbars="none" android:listSelector="@android:color/transparent" />
+    <TextView android:id="@+id/todo_head" android:layout_width="match_parent" android:layout_height="36dp"
+        android:gravity="center_vertical" android:textSize="14sp" android:fontFamily="sans-serif-medium" android:singleLine="true" />
+    <ListView android:id="@+id/todo" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="9"
+        android:divider="@null" android:scrollbars="none" android:listSelector="@android:color/transparent" />
+</LinearLayout>

@@ -1,14 +1,8 @@
 package nz.jed.adbkeeper;
 
-import android.app.Activity;
 import android.app.NotificationManager;
 import android.content.ComponentName;
 import android.content.Context;
-import android.content.res.ColorStateList;
-import android.content.res.Configuration;
-import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.RippleDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -17,11 +11,8 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
-import android.view.WindowInsets;
-import android.view.WindowInsetsController;
 import android.widget.CompoundButton;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 
@@ -29,15 +20,12 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 
 /** ADB Centre: one screen, styled like Pixel Settings, light and dark. */
-public class Main extends Activity {
+public class Main extends Screen {
     final Handler h = new Handler(Looper.getMainLooper());
-    LinearLayout box, group;
     Switch snap;
     TextView snapStatus, adbStatus;
     static String snapLastState;
     static Boolean adbLast;
-    boolean dark;
-    int cBg, cItem, cText, cSub, cHead, cRipple;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -47,6 +35,7 @@ public class Main extends Activity {
         Boot.enable(this);
         Dns.register(this);
         Wallet.sync(this);
+        Sync.schedule(this);
     }
 
     @Override
@@ -55,42 +44,9 @@ public class Main extends Activity {
         build();
     }
 
-    int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
-
-    int col(int light, int night) { return getColor(dark ? night : light); }
-
-    void colours() {
-        dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
-            == Configuration.UI_MODE_NIGHT_YES;
-        cBg = col(android.R.color.system_surface_container_light, android.R.color.system_surface_container_dark);
-        cItem = col(android.R.color.system_surface_bright_light, android.R.color.system_surface_bright_dark);
-        cText = col(android.R.color.system_on_surface_light, android.R.color.system_on_surface_dark);
-        cSub = col(android.R.color.system_on_surface_variant_light, android.R.color.system_on_surface_variant_dark);
-        cHead = col(android.R.color.system_primary_light, android.R.color.system_primary_dark);
-        cRipple = dark ? 0x33FFFFFF : 0x1F000000;
-        getWindow().getDecorView().setBackgroundColor(cBg);
-        WindowInsetsController ic = getWindow().getInsetsController();
-        if (ic != null) {
-            int m = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-            ic.setSystemBarsAppearance(dark ? 0 : m, m);
-        }
-    }
-
     void build() {
         final Context c = this;
-        colours();
-        box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(16), 0, dp(16), dp(32));
-        TextView title = new TextView(this);
-        title.setText("ADB Centre");
-        title.setTextSize(40);
-        title.setTextColor(cText);
-        title.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
-        title.setPadding(dp(12), dp(56), 0, dp(20));
-        box.addView(title);
-
+        begin("ADB Centre");
         section("Network");
         item("Adblock DNS", Dns.wanted(c) ? "AdGuard DNS: " + Dns.mode(c) : "Off (Automatic private DNS)",
             "Every time you connect to a network it tries AdGuard first. If that network won't work with it, it switches to Automatic until you connect to a different one.",
@@ -102,6 +58,12 @@ public class Main extends Activity {
             "The adb mode Iris uses (port 5555). It's separate from the Wireless debugging toggle in Developer options, so that one can stay off.",
             null, null, null).findViewWithTag("status");
         adbRefresh();
+
+        section("Home screen");
+        item("Calendar and to-do widget", "Tap to add it", "Your calendar and the shared to-do list in one widget.",
+            null, null, new View.OnClickListener() {
+                public void onClick(View v) { Widget.pin(c); }
+            });
 
         section("Privacy");
         View sr = item("Hide location from Snapchat", snapText(snapLastState),
@@ -171,52 +133,7 @@ public class Main extends Activity {
         item("Auto-fill codes", paste ? (on("paste") ? "On" : "Off") : "Needs accessibility access",
             "Types a new code into the code box you're on, once, within 3 minutes.",
             on("paste"), pref("paste"), null);
-        close();
-
-        final ScrollView sv = new ScrollView(this);
-        sv.setClipToPadding(false);
-        sv.setBackgroundColor(cBg);
-        sv.addView(box);
-        sv.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
-            public WindowInsets onApplyWindowInsets(View v, WindowInsets in) {
-                android.graphics.Insets i = in.getInsets(WindowInsets.Type.systemBars());
-                v.setPadding(i.left, i.top, i.right, i.bottom);
-                return WindowInsets.CONSUMED;
-            }
-        });
-        setContentView(sv);
-    }
-
-    void section(String name) {
-        close();
-        TextView t = new TextView(this);
-        t.setText(name);
-        t.setTextSize(14);
-        t.setTextColor(cHead);
-        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        t.setPadding(dp(16), dp(box.getChildCount() > 1 ? 20 : 4), 0, dp(10));
-        box.addView(t);
-        group = new LinearLayout(this);
-        group.setOrientation(LinearLayout.VERTICAL);
-        box.addView(group);
-    }
-
-    /** Round the outer corners of the group: big at the ends, small between items. */
-    void close() {
-        if (group == null) return;
-        int n = group.getChildCount();
-        for (int i = 0; i < n; i++) {
-            float t = dp(i == 0 ? 24 : 4), b = dp(i == n - 1 ? 24 : 4);
-            float[] radii = new float[] { t, t, t, t, b, b, b, b };
-            GradientDrawable bg = new GradientDrawable();
-            bg.setColor(cItem);
-            bg.setCornerRadii(radii);
-            GradientDrawable mask = new GradientDrawable();
-            mask.setColor(0xFFFFFFFF);
-            mask.setCornerRadii(radii);
-            group.getChildAt(i).setBackground(new RippleDrawable(ColorStateList.valueOf(cRipple), bg, mask));
-        }
-        group = null;
+        show();
     }
 
     boolean on(String k) { return getSharedPreferences("j", 0).getBoolean(k, true); }

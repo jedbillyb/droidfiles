@@ -12,6 +12,8 @@ public class Boot extends BroadcastReceiver {
         enable(c);
         Dns.register(c);
         Wallet.sync(c);
+        Sync.schedule(c);
+        Widget.draw(c);
     }
 
     static boolean enable(Context c) {
