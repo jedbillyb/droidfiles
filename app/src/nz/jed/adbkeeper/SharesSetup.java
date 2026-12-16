@@ -60,7 +60,7 @@ public class SharesSetup extends Screen implements SharedPreferences.OnSharedPre
         for (final Shares.Row r : rows) {
             String s = r.message != null ? r.message
                 : (r.value == null ? "" : r.value) + (r.value != null && r.change != null ? "  " : "") + (r.change == null ? "" : r.change);
-            String when = r.at == 0 ? "Nothing read yet."
+            String when = r.updated != null ? r.updated + "." : r.at == 0 ? "Nothing read yet."
                 : "Last changed " + new SimpleDateFormat("EEE d MMM, h:mma", Locale.ENGLISH).format(new Date(r.at)) + ".";
             item(r.name, s, when + " Tap to rename, change or remove.", null, null, new View.OnClickListener() {
                 public void onClick(View v) { edit(r); }

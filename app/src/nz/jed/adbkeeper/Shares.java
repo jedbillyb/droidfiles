@@ -36,7 +36,7 @@ class Shares {
     /** One portfolio as last read. value and change are null if its widget had no numbers on it. */
     static class Row {
         int id;
-        String name, value, change, message;
+        String name, value, change, message, updated;
         long at;
     }
 
@@ -78,7 +78,7 @@ class Shares {
         List<Integer> l = ids(c);
         l.remove(Integer.valueOf(id));
         save(c, l);
-        prefs(c).edit().remove("text" + id).remove("name" + id).remove("at" + id).apply();
+        prefs(c).edit().remove("text" + id).remove("name" + id).remove("seen" + id).remove("at" + id).apply();
         host(c).deleteAppWidgetId(id);
         SharesWidget.draw(c);
     }
@@ -154,7 +154,10 @@ class Shares {
             if (broken || l.isEmpty()) return;
             SharedPreferences p = prefs(c);
             if (s.toString().equals(p.getString("text" + id, null))) return;
-            p.edit().putString("text" + id, s.toString()).putLong("at" + id, System.currentTimeMillis()).apply();
+            SharedPreferences.Editor e = p.edit().putString("text" + id, s.toString()).putLong("at" + id, System.currentTimeMillis());
+            String name = parse(s.toString()).name;
+            if (name != null) e.putString("seen" + id, name);
+            e.apply();
             SharesWidget.draw(c);
         }
     }
@@ -177,25 +180,34 @@ class Shares {
             Row r = parse(p.getString("text" + id, ""));
             r.id = id;
             r.at = p.getLong("at" + id, 0);
-            String n = p.getString("name" + id, null);
-            if (n != null) r.name = n;
-            else if (r.name == null || r.message != null) r.name = "Portfolio " + (l.size() + 1);
+            // A name typed in, then the one on the widget, then the last one seen there
+            r.name = p.getString("name" + id, r.name != null ? r.name : p.getString("seen" + id, "Portfolio " + (l.size() + 1)));
             l.add(r);
         }
         return l;
     }
 
-    /** First thing with a $ is the value, first with a % is the return, first plain text is the name. */
+    /**
+     * The widget reads: profile, portfolio, "Estimated value", $, "Simple return", %, "Updated 5:20".
+     * Without numbers it is an error, and the longest text is the one that explains it.
+     */
     static Row parse(String text) {
         Row r = new Row();
+        List<String> before = new ArrayList<String>();
+        String longest = "";
         for (String s : text.split("\n")) {
             if (s.isEmpty() || s.startsWith("[")) continue;
             boolean digit = s.matches(".*\\d.*");
             if (digit && s.contains("%")) { if (r.change == null) r.change = s; }
             else if (digit && s.contains("$")) { if (r.value == null) r.value = s; }
-            else if (r.name == null) r.name = s;
+            else if (digit && s.startsWith("Updated")) r.updated = s;
+            else if (r.value == null && r.change == null) {
+                before.add(s);
+                if (s.length() > longest.length()) longest = s;
+            }
         }
-        if (r.value == null && r.change == null) r.message = r.name == null ? "Waiting for Sharesies" : r.name;
+        if (r.value == null && r.change == null) r.message = longest.isEmpty() ? "Waiting for Sharesies" : longest;
+        else if (before.size() > 1) r.name = before.get(before.size() > 2 ? 1 : 0);
         return r;
     }
 }
