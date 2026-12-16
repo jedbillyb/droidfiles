@@ -139,6 +139,8 @@ public class SharesWidget extends AppWidgetProvider {
         boolean bar = middle && top.size() > 1 && Look.on(c, "s_bar", true);
         v.setViewVisibility(R.id.bar, bar ? View.VISIBLE : View.GONE);
         v.setViewVisibility(R.id.bar_gap, bar ? View.VISIBLE : View.GONE);
+        v.setViewVisibility(R.id.change_gap, bar ? View.VISIBLE : View.GONE);
+        v.setViewLayoutMargin(R.id.change_row, RemoteViews.MARGIN_TOP, bar ? 0 : 2, TypedValue.COMPLEX_UNIT_DIP);
         v.removeAllViews(R.id.bar);
         if (bar) {
             // Three colours: anything past the second portfolio shares the last one
