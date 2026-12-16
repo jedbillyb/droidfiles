@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- First look only: the widgets set their own colours from Look.java so Light/Dark can be forced. -->
+<resources>
+    <color name="s_bg">#FFF6F9</color>
+    <color name="c_bg">#F6F5F1</color>
+    <color name="c_panel">#EDEBE5</color>
+    <color name="c_scroll">#B9BBBE</color>
+</resources>

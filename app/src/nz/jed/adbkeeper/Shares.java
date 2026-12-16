@@ -106,6 +106,7 @@ class Shares {
             public void run() {
                 List<Integer> ids = ids(c);
                 if (ids.isEmpty()) return;
+                prefs(c).edit().putLong("asked", System.currentTimeMillis()).apply();
                 try {
                     AppWidgetHost h = host(c);
                     h.startListening();
@@ -163,8 +164,14 @@ class Shares {
             Log.i("JedTools", "shares " + id + (broken ? " broken" : "") + ": " + s.toString().replaceAll("\\d+", "9").replace("\n", " | "));
             if (broken || l.isEmpty()) return;
             store(c, id, s.toString());
+            Trend.log(c, rows(c));
             SharesWidget.draw(c);
         }
+    }
+
+    /** Whether the refresh time picked in the widget's settings has passed (checked every 15 minutes). */
+    static boolean due(Context c) {
+        return System.currentTimeMillis() - prefs(c).getLong("asked", 0) > (Look.prefs(c).getInt("s_every", 30) - 3) * 60000L;
     }
 
     private static synchronized void store(Context c, int id, String text) {
@@ -199,7 +206,6 @@ class Shares {
             Folio.Item i = Folio.item(r.value, r.change);
             if (Double.isNaN(i.value)) continue;
             e.putString("day" + id, today).putString("base" + id, "" + i.value).putString("gain" + id, "" + i.gain);
-            if (!p.contains("first" + id)) e.putString("first" + id, today);
         }
         e.apply();
     }
@@ -227,8 +233,8 @@ class Shares {
             r.sum = Folio.item(r.value, r.change);
             // Spend is a plain balance, not an investment, so it starts hidden
             r.sum.counted = !p.getBoolean("skip" + id, text.contains("\nBalance\n"));
-            // The day a portfolio is added has nothing to compare with
-            if (today.equals(p.getString("day" + id, null)) && !today.equals(p.getString("first" + id, today)))
+            // Counted from the day's first reading, so the day a portfolio is added starts near zero
+            if (today.equals(p.getString("day" + id, null)))
                 Folio.since(r.sum, Double.parseDouble(p.getString("base" + id, "NaN")), Double.parseDouble(p.getString("gain" + id, "NaN")));
             r.at = p.getLong("at" + id, 0);
             // A name typed in, then the one on the widget, then the last one seen there

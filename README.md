@@ -8,8 +8,8 @@ My Pixel 10 Pro XL setup. The main piece is **ADB Centre** (`nz.jed.adbkeeper`),
 |---|---|---|
 | Network | Adblock DNS | Toggles Private DNS to AdGuard. Also a quick settings tile. |
 | Network | ADB over network | Shows if adb on port 5555 is up. On boot the app turns on wireless debugging so the server can switch it back to 5555. |
-| Home screen | Calendar and to-do widget | Scrolling, resizable widget: the next two weeks from every visible phone calendar, with the shared noted to-do list underneath. Tap to tick it off (it disappears; untick from the full list), + to add (type, enter, and it closes), tap anywhere else on the card for the full list. Can go on the lock screen too. Works offline and sends changes later. |
-| Home screen | Sharesies widget | Several Sharesies portfolios in one widget: total, today's change, all time return, and a line per portfolio. Any portfolio can be hidden. Reads them off the official Sharesies widgets, so there is no login. Dollar returns are estimated from Sharesies' percentage. |
+| Home screen | Calendar and to-do widget | Two scrolling panels: events from the phone calendars you pick (3, 7 or 14 days ahead) and the shared noted to-do list. Tap the circle to tick one off (it disappears; untick from the full list), + to add, tap an event to open it in the calendar. Has its own settings screen with light, dark or system theme. Can go on the lock screen too. Works offline and sends changes later. |
+| Home screen | Sharesies widget | Several Sharesies portfolios in one widget: total, today's change, all time return, a 30 day chart (after 3 days of readings), a split bar and the top 3 holdings. Any portfolio can be hidden, and so can the balance. Reads them off the official Sharesies widgets, so there is no login. Dollar returns are estimated from Sharesies' percentage, and today's change counts from the day's first reading. Has its own settings screen. |
 | (own app icon) | To do | The whole to-do list: add, tick and untick. |
 | Privacy | Hide location from Snapchat | Asks the server to revoke or restore Snapchat's location permission. Also a quick settings tile. |
 | Car | Spotify autoplay | Starts Spotify when the car's Bluetooth connects. |
@@ -27,7 +27,7 @@ app/build.sh        # -> app/adb-centre.apk
 - `server/noted.token` must exist. It is the noted API token and is baked into the apk. Not committed.
 - `server/snap.token` must exist. It is the shared secret with the Snap server and is baked into the apk. Not committed.
 - `app/keystore.jks` is created on the first build and is not committed. Back it up: a new key means uninstalling the app before an update.
-- `android-35.jar` (compile) and `android-30.jar` (resource linking, since Ubuntu's old aapt can't read the API 35 one) are downloaded on the first build.
+- `android-35.jar` (compile) and `android-33.jar` (resource linking, since Ubuntu's old aapt can't read the API 35 one) are downloaded on the first build.
 
 ## Phone setup
 

@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="utf-8"?>
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:insetRight="4dp" android:insetTop="2dp" android:insetBottom="2dp"><shape><solid android:color="@color/c_scroll"/><corners android:radius="2dp"/></shape></inset>

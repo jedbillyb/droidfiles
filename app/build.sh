@@ -10,12 +10,12 @@ if [ ! -f android-35.jar ]; then
     unzip -p "$t/p.zip" '*/android.jar' > android-35.jar
     rm -rf "$t"
 fi
-# aapt (Android 10) can't read the API 35 resource table, so it links against API 30 instead.
-if [ ! -f android-30.jar ]; then
-    echo "Fetching android-30.jar..."
+# aapt (Android 10) can't read the API 35 resource table, so it links against API 33 instead.
+if [ ! -f android-33.jar ]; then
+    echo "Fetching android-33.jar..."
     t=$(mktemp -d)
-    curl -fsSL -o "$t/p.zip" https://dl.google.com/android/repository/platform-30_r03.zip
-    unzip -p "$t/p.zip" '*/android.jar' > android-30.jar
+    curl -fsSL -o "$t/p.zip" https://dl.google.com/android/repository/platform-33_r02.zip
+    unzip -p "$t/p.zip" '*/android.jar' > android-33.jar
     rm -rf "$t"
 fi
 [ -s ../server/noted.token ] || { echo "missing server/noted.token"; exit 1; }
@@ -26,7 +26,7 @@ apt-get update -qq >/dev/null
 DEBIAN_FRONTEND=noninteractive apt-get install -y -qq aapt dalvik-exchange apksigner zipalign android-sdk-platform-23 openjdk-11-jdk-headless >/dev/null 2>&1
 AJ=/usr/lib/android-sdk/platforms/android-23/android.jar
 rm -rf out && mkdir -p out/classes out/gen
-aapt package -f -M AndroidManifest.xml -S res -I android-30.jar -m -J out/gen -F out/unsigned.apk
+aapt package -f -M AndroidManifest.xml -S res -I android-33.jar -m -J out/gen -F out/unsigned.apk
 printf "package nz.jed.adbkeeper;\nclass Secret { static final String TOKEN = \"%s\", NOTED = \"%s\"; }\n" "$(cat ../server/snap.token)" "$(cat ../server/noted.token)" > out/Secret.java
 javac -encoding UTF-8 -source 8 -target 8 -bootclasspath android-35.jar -d out/classes $(find src out/gen -name "*.java") out/Secret.java 2>&1 | grep -v warning; test -f out/classes/nz/jed/adbkeeper/Main.class
 dalvik-exchange --dex --output=out/classes.dex out/classes

@@ -1,125 +1,203 @@
 package nz.jed.adbkeeper;
 
+import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.content.res.ColorStateList;
+import android.graphics.drawable.Icon;
 import android.os.Bundle;
 import android.util.SizeF;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
-
-import java.text.SimpleDateFormat;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Date;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** Home screen widget: the Sharesies total, up or down, today, and each portfolio. */
+/** Home screen widget: every Sharesies portfolio added up, with the total, the changes and the three biggest. */
 public class SharesWidget extends AppWidgetProvider {
-    static final long DAY = 24 * 3600000L;
-    static final int[] UP = { 0xFF137333, 0xFF81C995, 0xFFDDF1E2, 0xFF1C3626 };
-    static final int[] DOWN = { 0xFFB3261E, 0xFFF28B82, 0xFFFBE0DE, 0xFF45211F };
-    static final int[] FLAT = { 0xFF5F6368, 0xFFBDC1C6, 0xFFE8EAED, 0xFF35373A };
-    static final int[] LATE = { 0xFF9A5B00, 0xFFFFB951 };
+    static final String SHOW = "nz.jed.SHOW", HIDE = "nz.jed.HIDE";
+    private static final long SHOWN = 60000;
+
+    @Override
+    public void onReceive(Context c, Intent i) {
+        if (SHOW.equals(i.getAction())) {
+            long until = System.currentTimeMillis() + SHOWN;
+            Look.prefs(c).edit().putLong("s_until", until).apply();
+            draw(c);
+            c.getSystemService(AlarmManager.class).set(AlarmManager.RTC, until + 500, send(c, HIDE, 12));
+        } else if (HIDE.equals(i.getAction())) draw(c);
+        else super.onReceive(c, i);
+    }
 
     @Override
     public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
+        Sync.schedule(c);
         draw(c);
         Shares.refresh(c);
     }
 
     @Override
-    public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle b) { draw(c); }
+    public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle options) {
+        draw(c);
+    }
 
     static void pin(Context c) {
-        c.getSystemService(AppWidgetManager.class).requestPinAppWidget(new ComponentName(c, SharesWidget.class), null, null);
+        AppWidgetManager.getInstance(c).requestPinAppWidget(new ComponentName(c, SharesWidget.class), null, null);
+    }
+
+    private static PendingIntent send(Context c, String action, int code) {
+        return PendingIntent.getBroadcast(c, code, new Intent(c, SharesWidget.class).setAction(action), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    /** The sizes the launcher shows this widget at (one per orientation). */
+    static List<SizeF> sizes(AppWidgetManager m, int id) {
+        List<SizeF> l = m.getAppWidgetOptions(id).getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES);
+        return l == null || l.isEmpty() ? Collections.singletonList(new SizeF(407, 222)) : l;
     }
 
     static synchronized void draw(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         Shares.roll(c);
-        List<Shares.Row> rows = new ArrayList<Shares.Row>();
-        List<Folio.Item> items = new ArrayList<Folio.Item>();
-        for (Shares.Row r : Shares.rows(c)) if (r.sum.counted) { rows.add(r); items.add(r.sum); }
-        Folio.Total t = Folio.total(items);
         for (int id : m.getAppWidgetIds(new ComponentName(c, SharesWidget.class))) {
-            boolean wide = m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 380) >= 330;
-            // Android shows the biggest of these that fits
-            Map<SizeF, RemoteViews> sizes = new HashMap<SizeF, RemoteViews>();
-            sizes.put(new SizeF(100, 60), views(c, false, wide, rows, t));
-            sizes.put(new SizeF(100, 142 + 22 * Math.max(1, rows.size())), views(c, true, wide, rows, t));
-            m.updateAppWidget(id, new RemoteViews(sizes));
+            Map<SizeF, RemoteViews> all = new HashMap<SizeF, RemoteViews>();
+            for (SizeF s : sizes(m, id)) all.put(s, views(c, s));
+            m.updateAppWidget(id, all.size() == 1 ? all.values().iterator().next() : new RemoteViews(all));
         }
     }
 
-    private static RemoteViews views(Context c, boolean list, boolean wide, List<Shares.Row> rows, Folio.Total t) {
-        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.shares);
-        Widget.tint(c, v, android.R.id.background, android.R.color.system_surface_container_light, android.R.color.system_surface_container_dark);
-        Widget.sub(c, v, R.id.label);
-        Widget.text(c, v, R.id.total);
-        v.setTextViewText(R.id.total, t.any ? Folio.money(t.value) : rows.isEmpty() ? "Add portfolios" : "No numbers yet");
-        updated(c, v, rows);
-        tile(v, R.id.all, R.id.all_label, R.id.all_rate, R.id.all_money, t.gain, t.rate);
-        tile(v, R.id.day, R.id.day_label, R.id.day_rate, R.id.day_money, t.today, t.todayRate);
-        v.setViewVisibility(R.id.tiles, Double.isNaN(t.gain) && Double.isNaN(t.today) ? View.GONE : View.VISIBLE);
-        v.removeAllViews(R.id.rows);
-        v.setViewVisibility(R.id.rows, list ? View.VISIBLE : View.GONE);
-        if (list) for (Shares.Row r : rows) v.addView(R.id.rows, row(c, r, wide));
+    static RemoteViews views(Context c, SizeF size) {
+        Look k = new Look(c, Look.SHARES);
+        List<Shares.Row> rows = new ArrayList<Shares.Row>();
+        List<Folio.Item> items = new ArrayList<Folio.Item>();
+        boolean any = false;
+        for (Shares.Row r : Shares.rows(c)) {
+            any = true;
+            if (!r.sum.counted) continue;
+            rows.add(r);
+            items.add(r.sum);
+        }
+        Folio.Total t = Folio.total(items);
+        boolean hide = Look.on(c, "s_hide", false) && System.currentTimeMillis() >= Look.prefs(c).getLong("s_until", 0);
+        boolean narrow = size.getWidth() < 350;
 
-        Intent open = rows.isEmpty() ? null : c.getPackageManager().getLaunchIntentForPackage(Shares.PKG);
-        if (open == null) open = new Intent(c, SharesSetup.class);
-        v.setOnClickPendingIntent(android.R.id.background, PendingIntent.getActivity(c, 10, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.shares);
+        k.back(v, android.R.id.background, k.bg);
+        k.image(v, R.id.dot, Look.PINK);
+        k.text(v, R.id.brand, "Sharesies", Look.PINK);
+        k.text(v, R.id.updated, !any ? "Tap to set up" : t.any ? updated(rows) : "Loading", k.muted);
+
+        String total = t.any ? Folio.money(t.value) : "--";
+        int dot = total.indexOf('.');
+        k.text(v, R.id.total, !t.any ? total : hide ? "$••••" : dot < 0 ? total : total.substring(0, dot), k.text);
+        k.text(v, R.id.cents, !t.any || hide || dot < 0 ? null : total.substring(dot), k.muted);
+
+        boolean today = t.any && !Double.isNaN(t.today) && Look.on(c, "s_today", true);
+        boolean all = t.any && !Double.isNaN(t.gain) && Look.on(c, "s_all", true);
+        k.text(v, R.id.today, today ? change(t.today, t.todayRate, hide || narrow) : null, colour(k, t.today));
+        k.text(v, R.id.today_label, today ? " today" : null, k.muted);
+        k.text(v, R.id.all, all ? change(t.gain, t.rate, hide || narrow) : null, colour(k, t.gain));
+        k.text(v, R.id.all_label, all ? " all time" : null, k.muted);
+        v.setViewVisibility(R.id.change_row, today || all ? View.VISIBLE : View.GONE);
+
+        boolean middle = t.any && size.getHeight() >= 120;
+        double[][] points = middle && !narrow && !Double.isNaN(t.gain) ? Trend.points(c, rows) : new double[0][];
+        v.setViewVisibility(R.id.chart, points.length >= 3 ? View.VISIBLE : View.GONE);
+        if (points.length >= 3) {
+            double cost = t.value - t.gain;
+            v.setIcon(R.id.chart, "setImageIcon",
+                Icon.createWithBitmap(Trend.draw(c, points, cost, k.light(Look.PINK), k.light(Look.BASE))),
+                Icon.createWithBitmap(Trend.draw(c, points, cost, k.dark(Look.PINK), k.dark(Look.BASE))));
+            v.setContentDescription(R.id.chart, "Value over the last 30 days");
+        }
+
+        List<Shares.Row> top = new ArrayList<Shares.Row>();
+        for (Shares.Row r : rows) if (r.sum.value > 0) top.add(r);
+        Collections.sort(top, new Comparator<Shares.Row>() {
+            public int compare(Shares.Row a, Shares.Row b) { return Double.compare(b.sum.value, a.sum.value); }
+        });
+
+        boolean bar = middle && top.size() > 1 && Look.on(c, "s_bar", true);
+        v.setViewVisibility(R.id.bar, bar ? View.VISIBLE : View.GONE);
+        v.setViewVisibility(R.id.bar_gap, bar ? View.VISIBLE : View.GONE);
+        v.removeAllViews(R.id.bar);
+        if (bar) {
+            // Three colours: anything past the second portfolio shares the last one
+            double sum = 0, rest = 0;
+            for (Shares.Row r : top) sum += r.sum.value;
+            int n = Math.min(3, top.size());
+            float room = size.getWidth() - 40 - 3 * (n - 1);
+            for (int i = 0; i < n; i++) {
+                double part = i < 2 ? top.get(i).sum.value : sum - rest;
+                rest += part;
+                RemoteViews s = new RemoteViews(c.getPackageName(), R.layout.w_split);
+                k.back(s, R.id.split, Look.SPLIT[i]);
+                s.setViewLayoutWidth(R.id.split, Math.max(3, (float) (room * part / sum)), TypedValue.COMPLEX_UNIT_DIP);
+                if (i > 0) s.setViewLayoutMargin(R.id.split, RemoteViews.MARGIN_START, 3, TypedValue.COMPLEX_UNIT_DIP);
+                v.addView(R.id.bar, s);
+            }
+        }
+
+        boolean list = t.any && size.getHeight() >= 180 && Look.on(c, "s_holdings", true);
+        v.setViewVisibility(R.id.holdings, list ? View.VISIBLE : View.GONE);
+        v.setViewVisibility(R.id.holdings_gap, list ? View.VISIBLE : View.GONE);
+        v.removeAllViews(R.id.holdings);
+        for (int i = 0; list && i < Math.min(3, top.size()); i++) {
+            Shares.Row r = top.get(i);
+            RemoteViews h = new RemoteViews(c.getPackageName(), R.layout.w_holding);
+            k.back(h, R.id.square, Look.SPLIT[i]);
+            k.text(h, R.id.name, r.name.replaceAll("(?i) portfolio$", ""), k.text);
+            k.text(h, R.id.value, hide ? "$••••" : Folio.money(r.sum.value), k.text);
+            boolean known = !Double.isNaN(r.sum.gain);
+            k.text(h, R.id.change, hide || narrow ? null : known ? Folio.signed(r.sum.gain) : "", colour(k, r.sum.gain));
+            k.text(h, R.id.rate, known ? Folio.percent(r.sum.gain / (r.sum.value - r.sum.gain)) : "", colour(k, r.sum.gain));
+            v.addView(R.id.holdings, h);
+        }
+
+        PendingIntent tap;
+        if (t.any && hide) tap = send(c, SHOW, 11);
+        else {
+            Intent open = !any || Look.prefs(c).getInt("s_open", 0) == 1 ? null : c.getPackageManager().getLaunchIntentForPackage(Shares.PKG);
+            if (open == null) open = new Intent(c, SharesSetup.class);
+            tap = PendingIntent.getActivity(c, 10, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        }
+        v.setOnClickPendingIntent(android.R.id.background, tap);
         return v;
     }
 
-    /** When the numbers were last fresh, going by the portfolio that is furthest behind. */
-    private static void updated(Context c, RemoteViews v, List<Shares.Row> rows) {
-        long at = Long.MAX_VALUE, now = System.currentTimeMillis();
+    private static int[] colour(Look k, double d) {
+        return Double.isNaN(d) || Folio.cents(d) == 0 ? k.muted : d > 0 ? Look.GAIN : Look.LOSS;
+    }
+
+    private static String change(double money, double rate, boolean percentOnly) {
+        if (Double.isNaN(rate)) return percentOnly ? null : Folio.signed(money);
+        return percentOnly ? Folio.percent(rate) : Folio.signed(money) + " · " + Folio.percent(rate);
+    }
+
+    /** When the oldest of the numbers shown was read: "5:43pm", "Tue 5:43pm" or "5:43pm · offline". */
+    private static String updated(List<Shares.Row> rows) {
+        long at = Long.MAX_VALUE;
         boolean error = false;
         for (Shares.Row r : rows) {
             if (r.at > 0) at = Math.min(at, r.at);
             error |= r.message != null;
         }
-        boolean none = at == Long.MAX_VALUE;
-        boolean today = !none && new SimpleDateFormat("yyyyMMdd", Locale.ENGLISH).format(new Date(at)).equals(new SimpleDateFormat("yyyyMMdd", Locale.ENGLISH).format(new Date(now)));
-        String when = none ? "" : new SimpleDateFormat(today ? "h:mma" : "EEE h:mma", Locale.ENGLISH).format(new Date(at)).replace("AM", "am").replace("PM", "pm");
-        v.setTextViewText(R.id.updated, none ? "" : (error ? "Stuck since " : "Updated ") + when);
-        if (!none && (error || now - at > DAY)) v.setColorInt(R.id.updated, "setTextColor", LATE[0], LATE[1]);
-        else Widget.sub(c, v, R.id.updated);
-    }
-
-    /** Hidden until there is something to show: today's change needs a reading from the day before. */
-    private static void tile(RemoteViews v, int box, int label, int rate, int money, double amount, double r) {
-        v.setViewVisibility(box, Double.isNaN(amount) ? View.GONE : View.VISIBLE);
-        if (Double.isNaN(amount)) return;
-        int[] k = sign(amount);
-        if (k == null) k = FLAT;
-        v.setTextViewText(money, Folio.signed(amount));
-        v.setTextViewText(rate, Folio.percent(r));
-        v.setColorStateList(box, "setBackgroundTintList", ColorStateList.valueOf(k[2]), ColorStateList.valueOf(k[3]));
-        for (int id : new int[] { label, rate, money }) v.setColorInt(id, "setTextColor", k[0], k[1]);
-    }
-
-    /** Green, red, or null for no change. */
-    private static int[] sign(double v) { return Folio.cents(v) > 0 ? UP : Folio.cents(v) < 0 ? DOWN : null; }
-
-    private static RemoteViews row(Context c, Shares.Row p, boolean wide) {
-        RemoteViews r = new RemoteViews(c.getPackageName(), R.layout.w_share);
-        boolean gain = !Double.isNaN(p.sum.gain);
-        r.setTextViewText(R.id.text, p.name);
-        r.setTextViewText(R.id.value, Double.isNaN(p.sum.value) ? "" : Folio.money(p.sum.value));
-        r.setTextViewText(R.id.gain, gain ? Folio.signed(p.sum.gain) : "");
-        r.setViewVisibility(R.id.gain, wide ? View.VISIBLE : View.GONE);
-        Widget.text(c, r, R.id.text);
-        Widget.text(c, r, R.id.value);
-        int[] k = gain ? sign(p.sum.gain) : null;
-        if (k == null) Widget.sub(c, r, R.id.gain); else r.setColorInt(R.id.gain, "setTextColor", k[0], k[1]);
-        return r;
+        if (at == Long.MAX_VALUE) return error ? "Offline" : "Loading";
+        ZonedDateTime t = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault());
+        String s = t.format(DateTimeFormatter.ofPattern("h:mma", Locale.ENGLISH)).toLowerCase(Locale.ROOT);
+        if (!t.toLocalDate().equals(LocalDate.now())) s = t.format(DateTimeFormatter.ofPattern("EEE ", Locale.ENGLISH)) + s;
+        return error ? s + " · offline" : s;
     }
 }
