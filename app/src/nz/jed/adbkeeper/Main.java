@@ -68,6 +68,13 @@ public class Main extends Screen {
                 public void onClick(View v) { startActivity(new android.content.Intent(c, SharesSetup.class)); }
             });
 
+        section("Sound");
+        item("Extra quiet steps", Quiet.wanted(c) ? "On" : "Off",
+            "At the lowest media volume, the volume buttons keep going: " + Quiet.STEPS + " quieter steps before it is off.",
+            Quiet.wanted(c), new CompoundButton.OnCheckedChangeListener() {
+                public void onCheckedChanged(CompoundButton v, boolean on) { Quiet.setWanted(c, on); later(); }
+            }, null);
+
         section("Privacy");
         View sr = item("Hide location from Snapchat", snapText(snapLastState),
             "Iris flips Snapchat's location permission over adb. Needs the VPN on.",

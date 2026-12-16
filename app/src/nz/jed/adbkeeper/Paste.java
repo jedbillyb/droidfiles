@@ -9,7 +9,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 
-/** Types a fresh code into the focused code box (once, within 3 minutes). */
+/** Types a fresh code into the focused code box (once, within 3 minutes).
+ *  Also passes the volume buttons to Quiet. */
 public class Paste extends AccessibilityService {
     static Paste inst;
     static final Pattern OTP_FIELD = Pattern.compile("(?i)(code|otp|verif|pin|digit|token|2fa|one[- ]?time|security|passcode)");
@@ -22,6 +23,9 @@ public class Paste extends AccessibilityService {
     public void onAccessibilityEvent(AccessibilityEvent e) {
         if (Code.fresh()) fill();
     }
+
+    @Override
+    protected boolean onKeyEvent(android.view.KeyEvent e) { return Quiet.key(this, e); }
 
     static void tryNow() {
         if (inst != null) inst.fill();
