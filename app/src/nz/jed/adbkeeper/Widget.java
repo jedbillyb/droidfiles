@@ -82,16 +82,15 @@ public class Widget extends AppWidgetProvider {
         v.setTextViewText(R.id.date, today.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMM", java.util.Locale.ENGLISH)));
 
         // Calendar
-        RemoteViews.RemoteCollectionItems.Builder cal = new RemoteViews.RemoteCollectionItems.Builder().setViewTypeCount(2);
+        RemoteViews.RemoteCollectionItems.Builder cal = new RemoteViews.RemoteCollectionItems.Builder().setViewTypeCount(1);
         int n = 0;
+        String note = null;
         if (!Cal.allowed(c)) {
-            cal.addItem(n++, line(c, "Needs calendar permission"));
+            note = "Needs calendar permission";
         } else {
             List<Cal.Event> events = Cal.upcoming(c, todos);
             LocalDate day = null;
-            if (events.isEmpty() || !events.get(0).day.equals(today)) {
-                cal.addItem(n++, line(c, "Nothing left today"));
-            }
+            if (events.isEmpty() || !events.get(0).day.equals(today)) note = "Nothing left today";
             for (Cal.Event e : events) {
                 RemoteViews r = new RemoteViews(c.getPackageName(), R.layout.w_event);
                 r.setTextViewText(R.id.day, e.day.equals(day) ? "" : Cal.dayName(e.day));
@@ -111,13 +110,16 @@ public class Widget extends AppWidgetProvider {
                 if (!e.allDay) next = Math.min(next, e.end);
             }
         }
+        v.setViewVisibility(R.id.note, note == null ? View.GONE : View.VISIBLE);
+        v.setTextViewText(R.id.note, note);
+        sub(c, v, R.id.note);
         v.setRemoteAdapter(R.id.cal, cal.build());
         v.setPendingIntentTemplate(R.id.cal, PendingIntent.getActivity(c, 1,
             new Intent(Intent.ACTION_VIEW).setPackage("com.google.android.calendar"),
             PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
 
         // To-do list
-        RemoteViews.RemoteCollectionItems.Builder list = new RemoteViews.RemoteCollectionItems.Builder().setViewTypeCount(2);
+        RemoteViews.RemoteCollectionItems.Builder list = new RemoteViews.RemoteCollectionItems.Builder().setViewTypeCount(1);
         n = 0;
         for (Notes.Item t : todos) {
             if (t.done) continue;
@@ -131,14 +133,14 @@ public class Widget extends AppWidgetProvider {
             list.addItem(n++, r);
         }
         int open = n;
-        if (n == 0) list.addItem(n++, line(c, Notes.loaded(c) ? "All done" : "Loading..."));
-        v.setTextViewText(R.id.todo_head, "To do" + (open > 0 ? " (" + open + ")" : "") + (Notes.failed(c) ? " · offline" : ""));
+        v.setTextViewText(R.id.todo_head, "To do" + (open > 0 ? " (" + open + ")" : Notes.loaded(c) ? " · all done" : " · loading") + (Notes.failed(c) ? " · offline" : ""));
         v.setRemoteAdapter(R.id.todo, list.build());
         v.setPendingIntentTemplate(R.id.todo, PendingIntent.getBroadcast(c, 2,
             new Intent(c, Widget.class).setAction(TICK), PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
 
         int fixed = PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT;
-        v.setOnClickPendingIntent(R.id.todo_head, PendingIntent.getActivity(c, 3, new Intent(c, Todo.class), fixed));
+        // Anywhere that isn't an event, a to-do, the date or the plus
+        v.setOnClickPendingIntent(android.R.id.background, PendingIntent.getActivity(c, 3, new Intent(c, Todo.class), fixed));
         v.setOnClickPendingIntent(R.id.add, PendingIntent.getActivity(c, 4, new Intent(c, Todo.class).setAction("add"), fixed));
         Intent app = c.getPackageManager().getLaunchIntentForPackage("com.google.android.calendar");
         if (app != null) v.setOnClickPendingIntent(R.id.date, PendingIntent.getActivity(c, 5, app, fixed));
@@ -147,13 +149,6 @@ public class Widget extends AppWidgetProvider {
         c.getSystemService(AlarmManager.class).set(AlarmManager.RTC, Math.max(next, System.currentTimeMillis()) + 1000,
             PendingIntent.getBroadcast(c, 6, new Intent(c, Widget.class).setAction(REDRAW), fixed));
         return v;
-    }
-
-    private static RemoteViews line(Context c, String s) {
-        RemoteViews r = new RemoteViews(c.getPackageName(), R.layout.w_day);
-        r.setTextViewText(R.id.text, s);
-        sub(c, r, R.id.text);
-        return r;
     }
 
     static void text(Context c, RemoteViews v, int id) {

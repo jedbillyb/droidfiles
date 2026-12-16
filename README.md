@@ -8,7 +8,7 @@ My Pixel 10 Pro XL setup. The main piece is **ADB Centre** (`nz.jed.adbkeeper`),
 |---|---|---|
 | Network | Adblock DNS | Toggles Private DNS to AdGuard. Also a quick settings tile. |
 | Network | ADB over network | Shows if adb on port 5555 is up. On boot the app turns on wireless debugging so the server can switch it back to 5555. |
-| Home screen | Calendar and to-do widget | Scrolling, resizable widget: the next two weeks from every visible phone calendar, with the shared noted to-do list underneath. Tap to tick it off (it disappears; untick from the full list), + to add. Can go on the lock screen too. Works offline and sends changes later. |
+| Home screen | Calendar and to-do widget | Scrolling, resizable widget: the next two weeks from every visible phone calendar, with the shared noted to-do list underneath. Tap to tick it off (it disappears; untick from the full list), + to add (type, enter, and it closes), tap anywhere else on the card for the full list. Can go on the lock screen too. Works offline and sends changes later. |
 | Home screen | Sharesies widget | Several Sharesies portfolios in one widget: total, today's change, all time return, and a line per portfolio. Any portfolio can be hidden. Reads them off the official Sharesies widgets, so there is no login. Dollar returns are estimated from Sharesies' percentage. |
 | (own app icon) | To do | The whole to-do list: add, tick and untick. |
 | Privacy | Hide location from Snapchat | Asks the server to revoke or restore Snapchat's location permission. Also a quick settings tile. |

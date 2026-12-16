@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Lists wrap their rows so a tap on the empty space under them reaches the card -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="vertical" android:background="@drawable/w_bg"
@@ -10,10 +11,16 @@
             android:padding="6dp" android:background="@drawable/w_pill" android:src="@drawable/w_add"
             android:contentDescription="Add a to-do" />
     </LinearLayout>
-    <ListView android:id="@+id/cal" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="11"
-        android:divider="@null" android:scrollbars="none" android:listSelector="@android:color/transparent" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="11" android:orientation="vertical">
+        <TextView android:id="@+id/note" android:layout_width="match_parent" android:layout_height="28dp"
+            android:gravity="center_vertical" android:textSize="14sp" android:singleLine="true" />
+        <ListView android:id="@+id/cal" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:divider="@null" android:scrollbars="none" android:listSelector="@android:color/transparent" />
+    </LinearLayout>
     <TextView android:id="@+id/todo_head" android:layout_width="match_parent" android:layout_height="28dp"
         android:gravity="center_vertical" android:textSize="13sp" android:fontFamily="sans-serif-medium" android:singleLine="true" />
-    <ListView android:id="@+id/todo" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="9"
-        android:divider="@null" android:scrollbars="none" android:listSelector="@android:color/transparent" />
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="9">
+        <ListView android:id="@+id/todo" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:divider="@null" android:scrollbars="none" android:listSelector="@android:color/transparent" />
+    </FrameLayout>
 </LinearLayout>
