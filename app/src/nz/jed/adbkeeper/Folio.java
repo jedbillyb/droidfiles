@@ -83,5 +83,11 @@ class Folio {
         return (n > 0 ? "+" : n < 0 ? "\u2212" : "") + String.format(Locale.ENGLISH, "%.2f%%", Math.abs(r * 100));
     }
 
+    /** The same to one decimal, for where room is short. */
+    static String percentShort(double r) {
+        long n = Math.round(r * 1000);
+        return (n > 0 ? "+" : n < 0 ? "\u2212" : "") + String.format(Locale.ENGLISH, "%.1f%%", Math.abs(n) / 10.0);
+    }
+
     static long cents(double v) { return Math.round(v * 100); }
 }

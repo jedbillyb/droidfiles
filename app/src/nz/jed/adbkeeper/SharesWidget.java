@@ -189,15 +189,15 @@ public class SharesWidget extends AppWidgetProvider {
             cell[i] = new String[] {
                 hide ? "$••••" : Folio.money(s.value),
                 d && !percentOnly ? Folio.signed(s.today) : "",
-                d ? Folio.percent(s.start > 0 ? s.today / s.start : 0) : "",
+                d ? Folio.percentShort(s.start > 0 ? s.today / s.start : 0) : "",
                 g && !percentOnly ? Folio.signed(s.gain) : "",
-                g ? Folio.percent(s.gain / (s.value - s.gain)) : "" };
+                g ? Folio.percentShort(s.gain / (s.value - s.gain)) : "" };
         }
         int[] id = { R.id.value, R.id.change_day, R.id.rate_day, R.id.change, R.id.rate };
-        int[] gap = { 8, 12, 6, 12, 6 };
+        float[] gap = { 10, 16, 6, 16, 6 };
         float[] wide = new float[5];
         // The biggest text that still fits every name in full
-        float text = 14;
+        float text = 14, spare;
         for (; ; text -= 0.5f) {
             float names = 0, used = 18;
             for (int i = 0; i < n; i++) names = Math.max(names, width(name[i], text, false));
@@ -206,18 +206,32 @@ public class SharesWidget extends AppWidgetProvider {
                 for (int i = 0; i < n; i++) wide[j] = Math.max(wide[j], width(cell[i][j], text, j == 0));
                 if (wide[j] > 0) used += wide[j] += gap[j];
             }
-            if (text <= 11 || names + used <= size.getWidth() - 40) break;
+            spare = size.getWidth() - 40 - names - used;
+            if (text <= 11 || spare >= 0) break;
         }
+        // Share what is left over between the groups, so they sit evenly apart
+        int groups = 1 + (wide[2] > 0 ? 1 : 0) + (wide[4] > 0 ? 1 : 0);
+        float more = Math.max(0, Math.min(24, spare / groups));
+        wide[0] += more;
+        if (wide[2] > 0) wide[wide[1] > 0 ? 1 : 2] += more;
+        if (wide[4] > 0) wide[wide[3] > 0 ? 3 : 4] += more;
 
-        // With both sets of numbers showing, say which is which
-        if (today && all) {
+        // Say which number is which
+        if (today || all) {
             RemoteViews h = new RemoteViews(c.getPackageName(), R.layout.w_holding_heads);
-            k.text(h, R.id.head_day, "Today", k.muted);
-            k.text(h, R.id.head_all, "All time", k.muted);
-            h.setViewLayoutWidth(R.id.head_all, Math.max(wide[3] + wide[4], width("All time", 11, false) + 4), TypedValue.COMPLEX_UNIT_DIP);
+            k.text(h, R.id.head_value, "Value", k.muted);
+            k.text(h, R.id.head_day, today ? "Today" : null, k.muted);
+            k.text(h, R.id.head_all, all ? "All time" : null, k.muted);
+            h.setViewLayoutWidth(R.id.head_day, wide[1] + wide[2], TypedValue.COMPLEX_UNIT_DIP);
+            h.setViewLayoutWidth(R.id.head_all, wide[3] + wide[4], TypedValue.COMPLEX_UNIT_DIP);
             v.addView(R.id.holdings, h);
         }
         for (int i = 0; i < n; i++) {
+            if (i > 0) {
+                RemoteViews line = new RemoteViews(c.getPackageName(), R.layout.w_rule);
+                k.back(line, R.id.rule, Look.BASE);
+                v.addView(R.id.holdings, line);
+            }
             Folio.Item s = top.get(i).sum;
             RemoteViews h = new RemoteViews(c.getPackageName(), R.layout.w_holding);
             k.back(h, R.id.square, Look.SPLIT[i]);
