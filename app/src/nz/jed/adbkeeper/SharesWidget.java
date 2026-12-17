@@ -8,6 +8,8 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.Paint;
+import android.graphics.Typeface;
 import android.graphics.drawable.Icon;
 import android.os.Bundle;
 import android.util.SizeF;
@@ -162,17 +164,7 @@ public class SharesWidget extends AppWidgetProvider {
         v.setViewVisibility(R.id.holdings, list ? View.VISIBLE : View.GONE);
         v.setViewVisibility(R.id.holdings_gap, list ? View.VISIBLE : View.GONE);
         v.removeAllViews(R.id.holdings);
-        for (int i = 0; list && i < Math.min(3, top.size()); i++) {
-            Shares.Row r = top.get(i);
-            RemoteViews h = new RemoteViews(c.getPackageName(), R.layout.w_holding);
-            k.back(h, R.id.square, Look.SPLIT[i]);
-            k.text(h, R.id.name, r.name.replaceAll("(?i) portfolio$", ""), k.text);
-            k.text(h, R.id.value, hide ? "$••••" : Folio.money(r.sum.value), k.text);
-            boolean known = !Double.isNaN(r.sum.gain);
-            k.text(h, R.id.change, hide || narrow ? null : known ? Folio.signed(r.sum.gain) : "", colour(k, r.sum.gain));
-            k.text(h, R.id.rate, known ? Folio.percent(r.sum.gain / (r.sum.value - r.sum.gain)) : "", colour(k, r.sum.gain));
-            v.addView(R.id.holdings, h);
-        }
+        if (list) holdings(c, k, v, top.subList(0, Math.min(3, top.size())), size, hide, hide || narrow, today, all);
 
         PendingIntent tap;
         if (t.any && hide) tap = send(c, SHOW, 11);
@@ -185,13 +177,78 @@ public class SharesWidget extends AppWidgetProvider {
         return v;
     }
 
+    /** The top portfolios as a small table: value, then today and all time in dollars and percent. */
+    private static void holdings(Context c, Look k, RemoteViews v, List<Shares.Row> top, SizeF size, boolean hide, boolean percentOnly, boolean today, boolean all) {
+        int n = top.size();
+        String[][] cell = new String[n][];
+        String[] name = new String[n];
+        for (int i = 0; i < n; i++) {
+            Folio.Item s = top.get(i).sum;
+            name[i] = top.get(i).name.replaceAll("(?i) portfolio$", "");
+            boolean d = today && !Double.isNaN(s.today), g = all && !Double.isNaN(s.gain);
+            cell[i] = new String[] {
+                hide ? "$••••" : Folio.money(s.value),
+                d && !percentOnly ? Folio.signed(s.today) : "",
+                d ? Folio.percent(s.start > 0 ? s.today / s.start : 0) : "",
+                g && !percentOnly ? Folio.signed(s.gain) : "",
+                g ? Folio.percent(s.gain / (s.value - s.gain)) : "" };
+        }
+        int[] id = { R.id.value, R.id.change_day, R.id.rate_day, R.id.change, R.id.rate };
+        int[] gap = { 8, 12, 6, 12, 6 };
+        float[] wide = new float[5];
+        // The biggest text that still fits every name in full
+        float text = 14;
+        for (; ; text -= 0.5f) {
+            float names = 0, used = 18;
+            for (int i = 0; i < n; i++) names = Math.max(names, width(name[i], text, false));
+            for (int j = 0; j < 5; j++) {
+                wide[j] = 0;
+                for (int i = 0; i < n; i++) wide[j] = Math.max(wide[j], width(cell[i][j], text, j == 0));
+                if (wide[j] > 0) used += wide[j] += gap[j];
+            }
+            if (text <= 11 || names + used <= size.getWidth() - 40) break;
+        }
+
+        // With both sets of numbers showing, say which is which
+        if (today && all) {
+            RemoteViews h = new RemoteViews(c.getPackageName(), R.layout.w_holding_heads);
+            k.text(h, R.id.head_day, "Today", k.muted);
+            k.text(h, R.id.head_all, "All time", k.muted);
+            h.setViewLayoutWidth(R.id.head_all, Math.max(wide[3] + wide[4], width("All time", 11, false) + 4), TypedValue.COMPLEX_UNIT_DIP);
+            v.addView(R.id.holdings, h);
+        }
+        for (int i = 0; i < n; i++) {
+            Folio.Item s = top.get(i).sum;
+            RemoteViews h = new RemoteViews(c.getPackageName(), R.layout.w_holding);
+            k.back(h, R.id.square, Look.SPLIT[i]);
+            k.text(h, R.id.name, name[i], k.text);
+            h.setTextViewTextSize(R.id.name, TypedValue.COMPLEX_UNIT_DIP, text);
+            for (int j = 0; j < 5; j++) {
+                k.text(h, id[j], wide[j] > 0 ? cell[i][j] : null, j == 0 ? k.text : colour(k, j < 3 ? s.today : s.gain));
+                h.setTextViewTextSize(id[j], TypedValue.COMPLEX_UNIT_DIP, text);
+                h.setViewLayoutWidth(id[j], wide[j], TypedValue.COMPLEX_UNIT_DIP);
+            }
+            v.addView(R.id.holdings, h);
+        }
+    }
+
+    /** How wide some text is, in dp, with a little spare. */
+    private static float width(String s, float size, boolean medium) {
+        if (s.isEmpty()) return 0;
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setTypeface(Typeface.create(medium ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
+        p.setFontFeatureSettings("tnum");
+        p.setTextSize(size * 10);
+        return p.measureText(s) / 10 + 1;
+    }
+
     private static int[] colour(Look k, double d) {
         return Double.isNaN(d) || Folio.cents(d) == 0 ? k.muted : d > 0 ? Look.GAIN : Look.LOSS;
     }
 
     private static String change(double money, double rate, boolean percentOnly) {
         if (Double.isNaN(rate)) return percentOnly ? null : Folio.signed(money);
-        return percentOnly ? Folio.percent(rate) : Folio.signed(money) + " · " + Folio.percent(rate);
+        return percentOnly ? Folio.percent(rate) : Folio.signed(money) + "  " + Folio.percent(rate);
     }
 
     /** When the oldest of the numbers shown was read: "5:43pm", "Tue 5:43pm" or "5:43pm · offline". */
