@@ -160,8 +160,8 @@ class Shares {
             }
             StringBuilder s = new StringBuilder();
             for (String t : l) s.append(s.length() > 0 ? "\n" : "").append(t);
-            // Shape only: amounts never go in the log
-            Log.i("JedTools", "shares " + id + (broken ? " broken" : "") + ": " + s.toString().replaceAll("\\d+", "9").replace("\n", " | "));
+            // Shape and update time only: amounts never go in the log
+            Log.i("JedTools", "shares " + id + (broken ? " broken" : "") + ": " + s.toString().replaceAll("(?m)^(?!Updated)(.*)$", "$1\u0000").replaceAll("\\d+(?=[^\n]*\u0000)", "9").replace("\u0000", "").replace("\n", " | "));
             if (broken || l.isEmpty()) return;
             store(c, id, s.toString());
             Trend.log(c, rows(c));
