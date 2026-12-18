@@ -8,17 +8,19 @@ from pathlib import Path
 TOKEN = (Path(__file__).parent / "snap.token").read_text().strip()
 PADB = ["/home/ubuntu/bin/padb", "-s", "10.0.2.5:5555", "shell"]
 PKG = "com.snapchat.android"
+PERMS = ["FINE_LOCATION", "COARSE_LOCATION"]
+# Permissions stay granted (a revoke is what Snapchat notices and reports as "location off").
+# Instead the location appops go to "ignore": the app still thinks it has access but gets no fixes.
 OPS = ["FINE_LOCATION", "COARSE_LOCATION"]
 
 def sh(cmd):
     return subprocess.run(PADB + [cmd], capture_output=True, text=True, timeout=20).stdout
 
 def state():
-    out = sh(f"dumpsys package {PKG} | grep -E 'ACCESS_(FINE|COARSE)_LOCATION: granted'; appops get {PKG} FINE_LOCATION")
-    if "granted=" not in out:
+    out = sh(f"appops get --uid {PKG} FINE_LOCATION")
+    if "FINE_LOCATION" not in out:
         return "error"
-    granted = "ACCESS_FINE_LOCATION: granted=true" in out or "ACCESS_COARSE_LOCATION: granted=true" in out
-    return "visible" if granted else "hidden"
+    return "hidden" if "FINE_LOCATION: ignore" in out else "visible"
 
 class H(BaseHTTPRequestHandler):
     def do_GET(self):
@@ -29,10 +31,11 @@ class H(BaseHTTPRequestHandler):
         try:
             s = q.get("set", [""])[0]
             if s in ("hide", "show"):
-                if s == "hide":  # revoking also stops Snapchat so it drops any cached location
-                    sh("; ".join(f"pm revoke {PKG} android.permission.ACCESS_{op}" for op in OPS))
-                else:  # "while using the app", like a normal allow
-                    sh("; ".join(f"pm grant {PKG} android.permission.ACCESS_{op}" for op in OPS))
+                # Uid mode is what counts for permission-backed ops; the package mode gets synced back.
+                mode = "ignore" if s == "hide" else "allow"
+                cmds = [f"pm grant {PKG} android.permission.ACCESS_{p}" for p in PERMS]
+                cmds += [f"appops set --uid {PKG} {op} {mode}" for op in OPS]
+                sh("; ".join(cmds))
             r = state()
         except Exception:
             r = "error"
