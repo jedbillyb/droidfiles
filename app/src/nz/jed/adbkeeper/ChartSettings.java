@@ -69,7 +69,7 @@ public class ChartSettings extends Plain {
             n = 0;
         }
         if (n == 0) {
-            Toast.makeText(this, "No trades in that file. In Sharesies: Profile > Reports > Transaction report (CSV)", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Nothing found in that file. Use a Sharesies holdings report or transaction report (CSV)", Toast.LENGTH_LONG).show();
             return;
         }
         Toast.makeText(this, n + " trades imported", Toast.LENGTH_SHORT).show();

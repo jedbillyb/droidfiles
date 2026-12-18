@@ -89,6 +89,7 @@ class Holdings {
             market = col(head, "market code", "market", "exchange"), qty = col(head, "quantity", "shares", "units"),
             price = col(head, "price"), type = col(head, "transaction type", "type"), amount = col(head, "amount"),
             cur = col(head, "currency");
+        if (col(head, "ending shareholding") >= 0) return report(rows);
         if (date < 0 || code < 0 || qty < 0) return out;
         for (List<String> r : rows.subList(1, rows.size())) {
             try {
@@ -135,6 +136,38 @@ class Holdings {
             public int compare(Trade a, Trade b) { return a.day - b.day; }
         });
         return out;
+    }
+
+    /** A Sharesies holdings report has no trade dates: chart what is held now, as if held for the past year. */
+    private static List<Trade> report(List<List<String>> rows) {
+        List<String> head = rows.get(0);
+        int code = col(head, "investment ticker symbol", "ticker"), market = col(head, "exchange"), cur = col(head, "currency"),
+            qty = col(head, "ending shareholding"), end = col(head, "ending share price"), worth = col(head, "ending investment dollar value"),
+            in = col(head, "dollar value of shares purchased"), out = col(head, "dollar value of shares sold");
+        Map<String, Trade> by = new LinkedHashMap<String, Trade>();
+        int day = (int) LocalDate.now().minusDays(400).toEpochDay();
+        for (List<String> r : rows.subList(1, rows.size())) {
+            double q = Folio.number(get(r, qty));
+            String c = get(r, code).trim().toUpperCase(Locale.ROOT);
+            if (Double.isNaN(q) || q <= 0 || c.isEmpty()) continue;
+            String m = get(r, market).trim().toUpperCase(Locale.ROOT);
+            Trade x = by.get(c + "|" + m);
+            if (x == null) {
+                x = new Trade();
+                x.day = day;
+                x.code = c;
+                x.sym = yahoo(c, m);
+                x.cur = get(r, cur).trim().toUpperCase(Locale.ROOT);
+                if (x.cur.length() != 3) x.cur = x.sym != null && x.sym.endsWith(".NZ") ? "NZD" : "USD";
+                by.put(c + "|" + m, x);
+            }
+            double put = Folio.number(get(r, in)) - Folio.number(get(r, out));
+            x.qty += q;
+            x.cash += Double.isNaN(put) ? 0 : Math.max(0, put);
+            double p = Folio.number(get(r, end));
+            x.price = !Double.isNaN(p) && p > 0 ? p : Folio.number(get(r, worth)) / q;
+        }
+        return new ArrayList<Trade>(by.values());
     }
 
     private static String yahoo(String code, String market) {
