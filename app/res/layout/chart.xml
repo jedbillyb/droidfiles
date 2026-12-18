@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout android:id="@android:id/background" xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@drawable/w_bg" android:clipToOutline="true" android:paddingTop="16dp" android:paddingBottom="14dp" android:paddingStart="18dp" android:paddingEnd="18dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="16dp" android:orientation="horizontal" android:gravity="center_vertical">
+<TextView android:id="@+id/brand" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" android:text="Portfolio" android:textSize="14dp"/>
+<FrameLayout android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
+<TextView android:id="@+id/updated" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif" android:includeFontPadding="false" android:maxLines="1" android:fontFeatureSettings="tnum" android:textSize="12dp"/>
+</LinearLayout>
+<LinearLayout android:layout_width="match_parent" android:layout_height="38dp" android:orientation="horizontal" android:gravity="bottom" android:baselineAligned="true">
+<TextView android:id="@+id/total" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" android:fontFeatureSettings="tnum" android:letterSpacing="-0.02" android:textSize="32dp"/>
+<TextView android:id="@+id/currency" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif" android:includeFontPadding="false" android:maxLines="1" android:layout_marginStart="5dp" android:text="NZD" android:textSize="13dp"/>
+</LinearLayout>
+<LinearLayout android:layout_width="match_parent" android:layout_height="20dp" android:orientation="horizontal" android:gravity="center_vertical">
+<TextView android:id="@+id/change" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" android:fontFeatureSettings="tnum" android:textSize="13dp"/>
+<TextView android:id="@+id/range" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="sans-serif" android:includeFontPadding="false" android:maxLines="1" android:textSize="13dp"/>
+</LinearLayout>
+<ImageView android:id="@+id/chart" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="6dp" android:scaleType="fitXY"/>
+<LinearLayout android:id="@+id/tabs" android:layout_width="match_parent" android:layout_height="24dp" android:layout_marginTop="6dp" android:orientation="horizontal" android:gravity="center_vertical">
+<TextView android:id="@+id/r0" android:layout_width="0dp" android:layout_height="22dp" android:layout_weight="1" android:gravity="center" android:background="@drawable/w_tab" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" android:text="1W" android:textSize="12dp"/>
+<TextView android:id="@+id/r1" android:layout_width="0dp" android:layout_height="22dp" android:layout_weight="1" android:gravity="center" android:background="@drawable/w_tab" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" android:text="1M" android:textSize="12dp"/>
+<TextView android:id="@+id/r2" android:layout_width="0dp" android:layout_height="22dp" android:layout_weight="1" android:gravity="center" android:background="@drawable/w_tab" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" android:text="3M" android:textSize="12dp"/>
+<TextView android:id="@+id/r3" android:layout_width="0dp" android:layout_height="22dp" android:layout_weight="1" android:gravity="center" android:background="@drawable/w_tab" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" android:text="1Y" android:textSize="12dp"/>
+<TextView android:id="@+id/r4" android:layout_width="0dp" android:layout_height="22dp" android:layout_weight="1" android:gravity="center" android:background="@drawable/w_tab" android:fontFamily="sans-serif-medium" android:includeFontPadding="false" android:maxLines="1" android:text="All" android:textSize="12dp"/>
+</LinearLayout>
+<LinearLayout android:id="@+id/holdings" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="vertical"/>
+</LinearLayout>

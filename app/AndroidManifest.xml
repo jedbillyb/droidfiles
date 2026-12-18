@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="nz.jed.adbkeeper" android:versionCode="24" android:versionName="3.3">
+    package="nz.jed.adbkeeper" android:versionCode="25" android:versionName="3.4">
     <queries><package android:name="com.spotify.music" /><package android:name="nz.sharesies.app" /></queries>
     <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="35" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -56,6 +56,13 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget" />
         </receiver>
+        <receiver android:name=".Chart" android:exported="false" android:label="Portfolio chart">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/chart" />
+        </receiver>
+        <activity android:name=".ChartSettings" android:exported="true" android:label="Chart widget" android:screenOrientation="portrait">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
+        </activity>
         <receiver android:name=".SharesWidget" android:exported="false" android:label="Sharesies portfolios">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/shares" />

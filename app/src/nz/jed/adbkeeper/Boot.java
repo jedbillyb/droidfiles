@@ -15,6 +15,7 @@ public class Boot extends BroadcastReceiver {
         Sync.schedule(c);
         Widget.draw(c);
         SharesWidget.draw(c);
+        Chart.draw(c);
     }
 
     static boolean enable(Context c) {

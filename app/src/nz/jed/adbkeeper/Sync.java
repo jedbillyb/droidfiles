@@ -37,6 +37,8 @@ public class Sync extends JobService {
         new Thread(new Runnable() {
             public void run() {
                 if (Shares.due(Sync.this)) Shares.refresh(Sync.this);
+                if (Holdings.due(Sync.this)) Holdings.fetch(Sync.this);
+                Chart.draw(Sync.this);
                 Notes.sync(Sync.this);
                 Widget.draw(Sync.this);
                 jobFinished(p, false);

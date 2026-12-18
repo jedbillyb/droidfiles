@@ -68,6 +68,12 @@ public class Main extends Screen {
                 public void onClick(View v) { startActivity(new android.content.Intent(c, SharesSetup.class)); }
             });
 
+        item("Portfolio chart widget", Holdings.any(c) ? Holdings.count(c) + " trades" : "Not set up",
+            "A chart of everything you own, from a Sharesies transaction report.",
+            null, null, new View.OnClickListener() {
+                public void onClick(View v) { startActivity(new android.content.Intent(c, ChartSettings.class)); }
+            });
+
         section("Sound");
         item("Extra quiet steps", Quiet.wanted(c) ? "On" : "Off",
             "At the lowest media volume, the volume buttons keep going: " + Quiet.STEPS + " quieter steps before it is off.",
