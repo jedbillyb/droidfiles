@@ -44,7 +44,7 @@ class Trend {
     static double[][] points(Context c, List<Shares.Row> rows, double live) {
         try {
             if (Holdings.any(c)) {
-                Holdings.Series h = Holdings.build(c);
+                Holdings.Series h = Holdings.build(c, false);
                 int n = h.day.length;
                 if (n >= 3 && h.value[n - 1] > 0 && !Double.isNaN(live)) {
                     int to = h.day[n - 1], a = n - 1;

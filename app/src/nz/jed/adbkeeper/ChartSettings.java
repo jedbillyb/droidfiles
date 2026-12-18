@@ -31,6 +31,11 @@ public class ChartSettings extends Plain {
         value("Refresh prices", when == null ? "Never" : when, new Runnable() {
             public void run() { fetch(); }
         });
+        java.util.List<String> ports = Holdings.portfolios(this);
+        if (ports.size() > 1) {
+            heading("Portfolios");
+            for (String pf : ports) toggle(pf, null, Holdings.portKey(pf), !pf.toLowerCase(java.util.Locale.ROOT).contains("high-growth"));
+        }
         heading("Appearance");
         theme();
         heading("Home screen");

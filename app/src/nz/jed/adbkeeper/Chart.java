@@ -28,17 +28,17 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/** Home screen widget: every holding with its move and a sparkline, from an imported Sharesies report. */
+/** Home screen widget: every holding with its logo, value and move, from an imported Sharesies report. */
 public class Chart extends AppWidgetProvider {
     static final String RANGE = "nz.jed.RANGE";
-    static final String[] TABS = { "1W", "1M", "3M", "1Y", "All" };
-    private static final int[] DAYS = { 7, 30, 91, 365, Integer.MAX_VALUE };
-    private static final String[] SAID = { " past week", " past month", " past 3 months", " past year", " all time" };
+    static final String[] TABS = { "1D", "1W", "1M", "3M", "1Y", "All" };
+    private static final int[] DAYS = { 1, 7, 30, 91, 365, Integer.MAX_VALUE };
+    private static final String[] SAID = { " today", " past week", " past month", " past 3 months", " past year", " all time" };
 
     @Override
     public void onReceive(final Context c, Intent i) {
         if (RANGE.equals(i.getAction())) {
-            Look.prefs(c).edit().putInt("t_range", i.getIntExtra("i", 2)).apply();
+            Look.prefs(c).edit().putInt("t_span", i.getIntExtra("i", 0)).apply();
             final PendingResult r = goAsync();
             new Thread() {
                 public void run() {
@@ -87,10 +87,12 @@ public class Chart extends AppWidgetProvider {
         }
     }
 
+    static int range(Context c) { return Math.max(0, Math.min(TABS.length - 1, Look.prefs(c).getInt("t_span", 0))); }
+
     static RemoteViews views(Context c, SizeF size) {
         Look k = new Look(c, "t_");
         Holdings.Series s = Holdings.build(c);
-        int range = Math.max(0, Math.min(4, Look.prefs(c).getInt("t_range", 2)));
+        int range = range(c);
         boolean any = Holdings.any(c), ready = s.day.length >= 2;
 
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.chart);
@@ -107,7 +109,7 @@ public class Chart extends AppWidgetProvider {
         }
         k.text(v, R.id.empty, null, k.muted);
 
-        // Tap the range to step through 1W, 1M, 3M, 1Y, All
+        // Tap the range to step through 1D, 1W, 1M, 3M, 1Y, All
         k.back(v, R.id.range, k.divider);
         k.text(v, R.id.range, TABS[range], k.text);
         v.setOnClickPendingIntent(R.id.range, PendingIntent.getBroadcast(c, 20,
@@ -116,28 +118,72 @@ public class Chart extends AppWidgetProvider {
 
         int end = s.day.length - 1, to = s.day[end];
         int from = DAYS[range] == Integer.MAX_VALUE ? Integer.MIN_VALUE : to - DAYS[range];
-        int fit = (int) Math.max(1, Math.floor((size.getHeight() - 50) / 28));
-        int rows = Math.min(fit, s.pos.size());
+        int fit = (int) Math.max(1, Math.floor((size.getHeight() - 44) / 48));
+        java.util.List<Holdings.Pos> list = withCrypto(c, s.pos);
+        int rows = Math.min(fit, list.size());
         for (int i = 0; i < rows; i++) {
-            Holdings.Pos p = s.pos.get(i);
+            Holdings.Pos p = list.get(i);
             RemoteViews r = new RemoteViews(c.getPackageName(), R.layout.w_ticker);
+            if (i == 0) r.setViewVisibility(R.id.line, View.GONE);
+            else k.back(r, R.id.line, k.divider);
+            r.setImageViewBitmap(R.id.logo, logo(c, p.code));
             k.text(r, R.id.name, p.code, k.text);
-            k.text(r, R.id.value, Folio.money(p.value).replaceAll("\\.\\d\\d$", ""), k.muted);
-            int a = p.day.length == 0 ? -1 : Math.max(0, index(p.day, from)), b = index(p.day, to);
+            k.text(r, R.id.full, p.name == null || p.name.isEmpty() ? p.code : p.name, k.muted);
+            k.text(r, R.id.value, Folio.money(p.value), k.text);
+            int b = p.day.length == 0 ? -1 : p.day.length - 1;
+            int a = b < 0 ? -1 : range == 0 ? b - 1 : Math.max(0, index(p.day, from));
             if (a >= 0 && b > a && p.close[a] > 0) {
-                double rr = p.close[b] / p.close[a] - 1;
-                int[] t = rr >= 0 ? Look.GAIN : Look.LOSS;
-                k.text(r, R.id.rate, Folio.percentShort(rr), t);
-                r.setViewVisibility(R.id.spark, View.VISIBLE);
-                r.setIcon(R.id.spark, "setImageIcon", Icon.createWithBitmap(spark(c, p.close, a, b, k.light(t))),
-                    Icon.createWithBitmap(spark(c, p.close, a, b, k.dark(t))));
+                double rr = p.close[b] / p.close[a] - 1, cash = p.value - p.value / (1 + rr);
+                k.text(r, R.id.rate, Folio.signed(cash) + "  " + Folio.percentShort(rr), rr >= 0 ? Look.GAIN : Look.LOSS);
             } else {
                 k.text(r, R.id.rate, "", k.muted);
-                r.setViewVisibility(R.id.spark, View.INVISIBLE);
             }
             v.addView(R.id.holdings, r);
         }
         return v;
+    }
+
+    /** Bitcoin isn't in the report, so its value comes off the Sharesies crypto widget. */
+    private static java.util.List<Holdings.Pos> withCrypto(Context c, java.util.List<Holdings.Pos> pos) {
+        java.util.List<Holdings.Pos> out = new java.util.ArrayList<Holdings.Pos>(pos);
+        for (Shares.Row r : Shares.rows(c)) {
+            String n = r.name == null ? "" : r.name.toLowerCase(Locale.ROOT);
+            if (!(n.contains("crypto") || n.contains("bitcoin") || n.contains("btc")) || Double.isNaN(r.sum.value)) continue;
+            Holdings.Pos b = Holdings.extra(c, "BTC", "Bitcoin", Holdings.BTC, r.sum.value);
+            int at = 0;
+            while (at < out.size() && out.get(at).value >= b.value) at++;
+            out.add(at, b);
+            break;
+        }
+        return out;
+    }
+
+    /** The company logo in a circle, or its first letter on a colour picked from the code. */
+    private static Bitmap logo(Context c, String code) {
+        int px = 84;
+        Bitmap out = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
+        Canvas g = new Canvas(out);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        java.io.File f = Holdings.logo(c, code);
+        Bitmap src = f.exists() ? android.graphics.BitmapFactory.decodeFile(f.getPath()) : null;
+        if (src != null) {
+            p.setColor(0xFFFFFFFF);
+            g.drawCircle(px / 2f, px / 2f, px / 2f, p);
+            p.setShader(new android.graphics.BitmapShader(Bitmap.createScaledBitmap(src, px, px, true), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+            g.drawCircle(px / 2f, px / 2f, px / 2f, p);
+            return out;
+        }
+        int[] hues = { 0xFF2962FF, 0xFF00897B, 0xFF8E24AA, 0xFFEF6C00, 0xFF5E35B1, 0xFF00838F, 0xFFC62828, 0xFF2E7D32 };
+        p.setColor(hues[Math.abs(code.hashCode()) % hues.length]);
+        g.drawCircle(px / 2f, px / 2f, px / 2f, p);
+        p.setColor(0xFFFFFFFF);
+        p.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        p.setTextSize(px * 0.42f);
+        p.setTextAlign(Paint.Align.CENTER);
+        String t = code.isEmpty() ? "?" : code.substring(0, 1).toUpperCase(Locale.ROOT);
+        Paint.FontMetrics m = p.getFontMetrics();
+        g.drawText(t, px / 2f, px / 2f - (m.ascent + m.descent) / 2, p);
+        return out;
     }
 
     /** The last index on or before this day, or -1. */
@@ -145,38 +191,4 @@ public class Chart extends AppWidgetProvider {
         int i = Arrays.binarySearch(days, day);
         return i >= 0 ? i : -i - 2;
     }
-
-    private static Bitmap canvas(Context c, float w, float h, Canvas[] out) {
-        float dp = Math.min(2.5f, c.getResources().getDisplayMetrics().density);
-        Bitmap b = Bitmap.createBitmap(Math.max(1, Math.round(w * dp)), Math.max(1, Math.round(h * dp)), Bitmap.Config.ARGB_8888);
-        Canvas g = new Canvas(b);
-        g.scale(dp, dp);
-        out[0] = g;
-        return b;
-    }
-
-    private static Bitmap spark(Context c, double[] close, int a, int b, int line) {
-        Canvas[] cv = new Canvas[1];
-        Bitmap bm = canvas(c, 48, 16, cv);
-        double low = Double.MAX_VALUE, high = -Double.MAX_VALUE;
-        for (int i = a; i <= b; i++) {
-            low = Math.min(low, close[i]);
-            high = Math.max(high, close[i]);
-        }
-        double span = Math.max(high - low, 1e-9);
-        Path p = new Path();
-        for (int i = a; i <= b; i++) {
-            float x = 1 + 46f * (i - a) / Math.max(1, b - a), y = (float) (14 - 12 * (close[i] - low) / span);
-            if (i == a) p.moveTo(x, y);
-            else p.lineTo(x, y);
-        }
-        Paint lp = new Paint(Paint.ANTI_ALIAS_FLAG);
-        lp.setStyle(Paint.Style.STROKE);
-        lp.setStrokeWidth(1.2f);
-        lp.setStrokeJoin(Paint.Join.ROUND);
-        lp.setColor(line);
-        cv[0].drawPath(p, lp);
-        return bm;
-    }
-
 }

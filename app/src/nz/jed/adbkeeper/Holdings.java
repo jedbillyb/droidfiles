@@ -33,12 +33,12 @@ class Holdings {
 
     static class Trade {
         int day; // epoch day
-        String code, sym, cur;
+        String code, sym, cur, name = "", port = "";
         double qty, price, cash; // qty signed; cash is new money in, in the trade's currency
     }
 
     static class Pos {
-        String code, sym, cur;
+        String code, sym, cur, name;
         double qty, value; // value in NZD now
         int[] day;
         double[] close; // its own price, its own currency
@@ -59,7 +59,7 @@ class Holdings {
 
     static long fetched(Context c) { return Look.prefs(c).getLong("t_at", 0); }
 
-    static boolean due(Context c) { return any(c) && System.currentTimeMillis() - fetched(c) > STALE; }
+    static boolean due(Context c) { return any(c) && (System.currentTimeMillis() - fetched(c) > STALE || !logo(c, "BTC").exists()); }
 
     // ---- CSV ----
 
@@ -68,7 +68,7 @@ class Holdings {
         int n = parse(csv).size();
         if (n == 0) return 0;
         write(trades(c), csv);
-        synchronized (Holdings.class) { cached = null; }
+        synchronized (Holdings.class) { cache[0] = cache[1] = null; }
         return n;
     }
 
@@ -88,7 +88,7 @@ class Holdings {
         int date = col(head, "trade date", "date"), code = col(head, "instrument code", "code", "symbol", "ticker"),
             market = col(head, "market code", "market", "exchange"), qty = col(head, "quantity", "shares", "units"),
             price = col(head, "price"), type = col(head, "transaction type", "type"), amount = col(head, "amount"),
-            cur = col(head, "currency");
+            cur = col(head, "currency"), name = col(head, "instrument name", "investment name"), port = col(head, "portfolio");
         if (col(head, "ending shareholding") >= 0) return report(rows);
         if (date < 0 || code < 0 || qty < 0) return out;
         for (List<String> r : rows.subList(1, rows.size())) {
@@ -121,6 +121,8 @@ class Holdings {
                 x.sym = yahoo(x.code, m);
                 x.cur = get(r, cur).trim().toUpperCase(Locale.ROOT);
                 if (x.cur.length() != 3) x.cur = m.equals("ASX") ? "AUD" : x.sym.endsWith(".NZ") || m.isEmpty() ? "NZD" : "USD";
+                x.name = get(r, name).trim();
+                x.port = get(r, port).trim();
                 x.qty = sign * q;
                 x.price = Folio.number(get(r, price));
                 double a = Math.abs(Folio.number(get(r, amount)));
@@ -143,7 +145,8 @@ class Holdings {
         List<String> head = rows.get(0);
         int code = col(head, "investment ticker symbol", "ticker"), market = col(head, "exchange"), cur = col(head, "currency"),
             qty = col(head, "ending shareholding"), end = col(head, "ending share price"), worth = col(head, "ending investment dollar value"),
-            in = col(head, "dollar value of shares purchased"), out = col(head, "dollar value of shares sold");
+            in = col(head, "dollar value of shares purchased"), out = col(head, "dollar value of shares sold"),
+            name = col(head, "investment name"), port = col(head, "portfolio");
         Map<String, Trade> by = new LinkedHashMap<String, Trade>();
         int day = (int) LocalDate.now().minusDays(400).toEpochDay();
         for (List<String> r : rows.subList(1, rows.size())) {
@@ -151,15 +154,18 @@ class Holdings {
             String c = get(r, code).trim().toUpperCase(Locale.ROOT);
             if (Double.isNaN(q) || q <= 0 || c.isEmpty()) continue;
             String m = get(r, market).trim().toUpperCase(Locale.ROOT);
-            Trade x = by.get(c + "|" + m);
+            String pf = get(r, port).trim();
+            Trade x = by.get(c + "|" + m + "|" + pf);
             if (x == null) {
                 x = new Trade();
                 x.day = day;
                 x.code = c;
+                x.name = get(r, name).trim();
+                x.port = pf;
                 x.sym = yahoo(c, m);
                 x.cur = get(r, cur).trim().toUpperCase(Locale.ROOT);
                 if (x.cur.length() != 3) x.cur = x.sym != null && x.sym.endsWith(".NZ") ? "NZD" : "USD";
-                by.put(c + "|" + m, x);
+                by.put(c + "|" + m + "|" + pf, x);
             }
             double put = Folio.number(get(r, in)) - Folio.number(get(r, out));
             x.qty += q;
@@ -242,6 +248,7 @@ class Holdings {
             if (t.sym != null) want.put(t.sym, true);
             if (!t.cur.equals("NZD")) want.put(t.cur + "NZD=X", true);
         }
+        want.put(BTC, true);
         JSONObject all = new JSONObject();
         try {
             if (prices(c).exists()) all = new JSONObject(read(prices(c)));
@@ -272,21 +279,61 @@ class Holdings {
                     last = day;
                 }
                 String cur = meta.optString("currency", "").toUpperCase(Locale.ROOT);
-                all.put(s, new JSONObject().put("cur", cur).put("d", d).put("c", v));
+                all.put(s, new JSONObject().put("cur", cur).put("d", d).put("c", v)
+                    .put("name", meta.optString("shortName", meta.optString("longName", "")).trim()));
                 ok = true;
             } catch (Exception e) {
                 // unknown to Yahoo (a managed fund) or offline: the trade prices fill in
             }
         }
         if (!ok) return false;
+        logos(c, list);
         try {
             write(prices(c), all.toString());
         } catch (Exception e) {
             return false;
         }
         Look.prefs(c).edit().putLong("t_at", System.currentTimeMillis()).apply();
-        synchronized (Holdings.class) { cached = null; }
+        synchronized (Holdings.class) { cache[0] = cache[1] = null; }
         return true;
+    }
+
+    /** Company logos for US listings, once each. Others get a letter. */
+    private static void logos(Context c, List<Trade> list) {
+        list = new ArrayList<Trade>(list);
+        Trade btc = new Trade();
+        btc.code = "BTC";
+        btc.sym = "BTCUSD";
+        list.add(btc);
+        for (Trade t : list) {
+            if (t.sym == null || t.sym.contains(".")) continue;
+            File f = logo(c, t.code);
+            if (f.exists()) continue;
+            try {
+                f.getParentFile().mkdirs();
+                HttpURLConnection con = (HttpURLConnection) new URL("https://financialmodelingprep.com/image-stock/"
+                    + URLEncoder.encode(t.sym, "UTF-8") + ".png").openConnection();
+                try {
+                    con.setConnectTimeout(8000);
+                    con.setReadTimeout(15000);
+                    con.setRequestProperty("User-Agent", "Mozilla/5.0");
+                    if (con.getResponseCode() != 200) continue;
+                    android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeStream(con.getInputStream());
+                    if (b == null) continue;
+                    android.graphics.Bitmap s = android.graphics.Bitmap.createScaledBitmap(b, 96, 96, true);
+                    FileOutputStream o = new FileOutputStream(f);
+                    try {
+                        s.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o);
+                    } finally {
+                        o.close();
+                    }
+                } finally {
+                    con.disconnect();
+                }
+            } catch (Exception e) {
+                // a letter will do
+            }
+        }
     }
 
     private static String get(String u) throws Exception {
@@ -304,29 +351,85 @@ class Holdings {
 
     // ---- The series ----
 
-    private static Series cached;
-    private static long cachedAt;
+    private static final Series[] cache = new Series[2];
+    private static final long[] cacheAt = new long[2];
 
-    static synchronized Series build(Context c) {
+    /** The portfolios named in the report, in order. */
+    static List<String> portfolios(Context c) {
+        List<String> out = new ArrayList<String>();
+        try {
+            if (any(c)) for (Trade t : parse(read(trades(c)))) if (!t.port.isEmpty() && !out.contains(t.port)) out.add(t.port);
+        } catch (Exception e) {
+            // none
+        }
+        return out;
+    }
+
+    static String portKey(String port) { return "t_port_" + port.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "_"); }
+
+    /** High-growth is left off unless turned on: it has its own Sharesies widget. */
+    static boolean shown(Context c, String port) {
+        return port.isEmpty() || Look.prefs(c).getBoolean(portKey(port), !port.toLowerCase(Locale.ROOT).contains("high-growth"));
+    }
+
+    static final String BTC = "BTC-NZD";
+
+    /** A holding that isn't in the report, valued from elsewhere, with its price history from Yahoo. */
+    static Pos extra(Context c, String code, String name, String sym, double value) {
+        Pos p = new Pos();
+        p.code = code;
+        p.name = name;
+        p.sym = sym;
+        p.cur = "NZD";
+        p.value = value;
+        p.day = new int[0];
+        p.close = new double[0];
+        try {
+            JSONObject o = new JSONObject(read(prices(c))).optJSONObject(sym);
+            if (o != null) {
+                Line l = new Line(o);
+                p.day = l.d;
+                p.close = l.c;
+            }
+        } catch (Exception e) {
+            // no history, no move
+        }
+        return p;
+    }
+
+    static File logo(Context c, String code) { return new File(new File(c.getFilesDir(), "logos"), code.replaceAll("[^A-Za-z0-9.-]", "") + ".png"); }
+
+    static synchronized void forget() { cache[0] = cache[1] = null; }
+
+    static Series build(Context c) { return build(c, true); }
+
+    /** Filtered leaves off the portfolios turned off in the widget settings. */
+    static synchronized Series build(Context c, boolean filtered) {
         File tf = trades(c), pf = prices(c);
-        long stamp = tf.lastModified() * 31 + pf.lastModified();
-        if (cached != null && cachedAt == stamp) return cached;
+        StringBuilder on = new StringBuilder();
+        if (filtered) for (Map.Entry<String, ?> e : new java.util.TreeMap<String, Object>(Look.prefs(c).getAll()).entrySet())
+            if (e.getKey().startsWith("t_port_")) on.append(e.getKey()).append(e.getValue());
+        long stamp = tf.lastModified() * 31 + pf.lastModified() + on.toString().hashCode() * 7L + (filtered ? 1 : 0);
+        int slot = filtered ? 1 : 0;
+        if (cache[slot] != null && cacheAt[slot] == stamp) return cache[slot];
         Series out = new Series();
         try {
-            if (tf.exists()) out = build(parse(read(tf)), pf.exists() ? new JSONObject(read(pf)) : new JSONObject());
+            List<Trade> all = new ArrayList<Trade>();
+            if (tf.exists()) for (Trade t : parse(read(tf))) if (!filtered || shown(c, t.port)) all.add(t);
+            if (tf.exists()) out = build(all, pf.exists() ? new JSONObject(read(pf)) : new JSONObject());
         } catch (Exception e) {
             out = new Series();
         }
         out.at = fetched(c);
-        cached = out;
-        cachedAt = stamp;
+        cache[slot] = out;
+        cacheAt[slot] = stamp;
         return out;
     }
 
     private static class Line {
         int[] d;
         double[] c;
-        String cur;
+        String cur, name;
 
         Line(JSONObject o) {
             JSONArray a = o.optJSONArray("d"), b = o.optJSONArray("c");
@@ -338,6 +441,7 @@ class Holdings {
                 c[i] = b.optDouble(i);
             }
             cur = o.optString("cur", "");
+            name = o.optString("name", "");
         }
 
         /** The last close on or before this day, or NaN. */
@@ -403,6 +507,7 @@ class Holdings {
             if (qty > 1e-6) {
                 Pos ps = new Pos();
                 ps.code = t0.code;
+                ps.name = !t0.name.isEmpty() ? t0.name : ln != null ? ln.name : "";
                 ps.sym = t0.sym;
                 ps.cur = cur;
                 ps.qty = qty;
