@@ -122,7 +122,7 @@ public class SharesWidget extends AppWidgetProvider {
         v.setViewVisibility(R.id.change_row, today || all ? View.VISIBLE : View.GONE);
 
         boolean middle = t.any && size.getHeight() >= 120;
-        double[][] points = middle && !narrow && !Double.isNaN(t.gain) ? Trend.points(c, rows) : new double[0][];
+        double[][] points = middle && !narrow && !Double.isNaN(t.gain) ? Trend.points(c, rows, t.value) : new double[0][];
         v.setViewVisibility(R.id.chart, points.length >= 3 ? View.VISIBLE : View.GONE);
         if (points.length >= 3) {
             double cost = t.value - t.gain;

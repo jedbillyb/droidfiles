@@ -33,9 +33,6 @@ public class ChartSettings extends Plain {
         });
         heading("Appearance");
         theme();
-        heading("Show");
-        toggle("Money put in", "Dashed line under the value", "t_cost", true);
-        toggle("Holdings", "Biggest first, when there is room", "t_rows", true);
         heading("Home screen");
         value("Add to home screen", "", new Runnable() {
             public void run() { Chart.pin(ChartSettings.this); }
