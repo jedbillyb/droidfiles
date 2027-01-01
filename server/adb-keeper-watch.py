@@ -49,10 +49,25 @@ def phone_ip():
             return f[2].rsplit(":", 1)[0]
     return None
 
+# Kogan Mobile runs on One NZ, whose mobile IPs reverse-resolve to *.vf.net.nz.
+# Wireless debugging only works on wifi anyway, so never scan on mobile data.
+MOBILE_RDNS = ("vf.net.nz", "onenz", "2degreesmobile", "mobile")
+
+def on_mobile(ip):
+    import socket
+    try:
+        name = socket.gethostbyaddr(ip)[0].lower()
+    except Exception:
+        name = ""
+    log(f"phone network {ip} {name or 'no rdns'}")
+    return any(m in name for m in MOBILE_RDNS)
+
 def scan_allowed():
-    """A full port scan costs ~3 MB of the phone's data. Only do one when the
-    phone has just changed network (new public IP) or every RESCAN_AFTER."""
+    """A full port scan costs ~3 MB of the phone's data. Never on mobile data;
+    on wifi only when the phone just changed network or every RESCAN_AFTER."""
     ip = phone_ip()
+    if ip and on_mobile(ip):
+        return False
     try:
         st = json.load(open(STATE))
     except Exception:
@@ -117,7 +132,7 @@ def main():
     if subprocess.run(["ping", "-c1", "-W2", PHONE], capture_output=True).returncode:
         log("phone not on VPN"); return
     if not scan_allowed():
-        log("adb down, already scanned on this network, skipping scan"); return
+        log("adb down, on mobile data or already scanned this network, skipping scan"); return
     ports = [p for p in asyncio.run(scan()) if p != 5555]
     if not ports:
         log("no wireless-debugging port open"); return
