@@ -33,6 +33,36 @@ async def scan(lo=30000, hi=50000, conc=800):
     await asyncio.gather(*(probe(p) for p in range(lo, hi)))
     return sorted(found)
 
+STATE = os.path.expanduser("~/.cache/adb-keeper-scan.json")
+RESCAN_AFTER = 6 * 3600  # same network: rescan at most every 6h
+
+def phone_ip():
+    """Public IP the phone's VPN traffic comes from (changes on wifi/data switch)."""
+    try:
+        out = subprocess.run(["sudo", "-n", "awg", "show", "awg0", "dump"],
+                             capture_output=True, text=True, timeout=10).stdout
+    except Exception:
+        return None
+    for line in out.splitlines()[1:]:
+        f = line.split("\t")
+        if len(f) > 3 and f[3].startswith(PHONE + "/"):
+            return f[2].rsplit(":", 1)[0]
+    return None
+
+def scan_allowed():
+    """A full port scan costs ~3 MB of the phone's data. Only do one when the
+    phone has just changed network (new public IP) or every RESCAN_AFTER."""
+    ip = phone_ip()
+    try:
+        st = json.load(open(STATE))
+    except Exception:
+        st = {}
+    if ip and ip == st.get("ip") and time.time() - st.get("ts", 0) < RESCAN_AFTER:
+        return False
+    os.makedirs(os.path.dirname(STATE), exist_ok=True)
+    json.dump({"ip": ip, "ts": time.time()}, open(STATE, "w"))
+    return True
+
 def notify(text):
     """Telegram ping, if TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are set."""
     tok, chat = os.environ.get("TELEGRAM_BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
@@ -86,6 +116,8 @@ def main():
         log("reconnected 5555"); return
     if subprocess.run(["ping", "-c1", "-W2", PHONE], capture_output=True).returncode:
         log("phone not on VPN"); return
+    if not scan_allowed():
+        log("adb down, already scanned on this network, skipping scan"); return
     ports = [p for p in asyncio.run(scan()) if p != 5555]
     if not ports:
         log("no wireless-debugging port open"); return
