@@ -2,7 +2,8 @@
 """Keep Iris's adb link to the Pixel alive across phone reboots.
 If 10.0.2.5:5555 isn't reachable, find the wireless-debugging TLS port
 (turned on at boot by the ADB Keeper app), connect, switch adbd back to
-tcpip 5555, then turn wireless debugging off again."""
+tcpip 5555. Wireless debugging is left ON: turning it off restarts adbd,
+which killed 5555 every time (Jan 2027)."""
 import asyncio, json, os, subprocess, sys, time, urllib.request
 
 PHONE = "10.0.2.5"
@@ -34,7 +35,7 @@ async def scan(lo=30000, hi=50000, conc=800):
     return sorted(found)
 
 STATE = os.path.expanduser("~/.cache/adb-keeper-scan.json")
-RESCAN_AFTER = 6 * 3600  # same network: rescan at most every 6h
+RESCAN_AFTER = 30 * 60  # same wifi: rescan at most every 30 min (wifi data is free)
 
 def phone_ip():
     """Public IP the phone's VPN traffic comes from (changes on wifi/data switch)."""
@@ -113,15 +114,33 @@ def dns_guard():
     notify(f"Phone DNS was broken (private DNS {mode}). Switched to automatic"
            + (", working again." if fixed else ", still failing, needs a look."))
 
+PORT_FILE = os.path.expanduser("~/.cache/adb-keeper-port")
+
+def load_port():
+    try:
+        return int(open(PORT_FILE).read())
+    except Exception:
+        return None
+
+def restore(p):
+    tgt = f"{PHONE}:{p}"
+    out = adb("connect", tgt, t=10)
+    if "connected" not in out or "fail" in out.lower():
+        return False
+    log(f"tls connected {tgt}")
+    adb("-s", tgt, "tcpip", "5555")
+    time.sleep(4)
+    adb("connect", f"{PHONE}:5555", t=10)
+    if not ok5555():
+        return False
+    os.makedirs(os.path.dirname(PORT_FILE), exist_ok=True)
+    open(PORT_FILE, "w").write(str(p))
+    adb("disconnect", tgt)
+    log(f"back on 5555 via {p}, wireless debugging left on")
+    return True
+
 def main():
     if ok5555():
-        # the app turns wireless debugging on at boot/update; once 5555 is up it is
-        # not needed, and leaving it on makes Android nag on every new wifi
-        if adb("-s", f"{PHONE}:5555", "shell", "settings get global adb_wifi_enabled", t=8) == "1":
-            adb("-s", f"{PHONE}:5555", "shell", "settings put global adb_wifi_enabled 0", t=8)
-            time.sleep(5)
-            adb("disconnect", f"{PHONE}:5555"); adb("connect", f"{PHONE}:5555", t=10)
-            log("wireless debugging was on with 5555 up, turned it off")
         dns_guard()
         return
     # stale entry? try a fresh connect first
@@ -131,26 +150,17 @@ def main():
         log("reconnected 5555"); return
     if subprocess.run(["ping", "-c1", "-W2", PHONE], capture_output=True).returncode:
         log("phone not on VPN"); return
+    # last working TLS port first: free, no scan needed
+    last = load_port()
+    if last and restore(last):
+        return
     if not scan_allowed():
         log("adb down, on mobile data or already scanned this network, skipping scan"); return
     ports = [p for p in asyncio.run(scan()) if p != 5555]
     if not ports:
         log("no wireless-debugging port open"); return
     for p in ports:
-        tgt = f"{PHONE}:{p}"
-        out = adb("connect", tgt, t=10)
-        if "connected" not in out or "fail" in out.lower():
-            continue
-        log(f"tls connected {tgt}")
-        adb("-s", tgt, "tcpip", "5555")
-        time.sleep(4)
-        adb("connect", f"{PHONE}:5555", t=10)
-        if ok5555():
-            adb("-s", f"{PHONE}:5555", "shell", "settings put global adb_wifi_enabled 0")
-            adb("disconnect", tgt)
-            time.sleep(5)  # adbd restarts when wifi debugging goes off
-            adb("disconnect", f"{PHONE}:5555"); adb("connect", f"{PHONE}:5555", t=10)
-            log("back on 5555, wireless debugging off" if ok5555() else "5555 flaky after toggle")
+        if p != last and restore(p):
             return
     log("failed to restore 5555")
 
